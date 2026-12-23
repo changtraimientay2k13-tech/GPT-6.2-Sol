@@ -1,0 +1,19 @@
+{
+  "name": "mygpt-sol-ios",
+  "version": "1.0.0",
+  "private": true,
+  "description": "iOS shell for the MyGPT A6API web app",
+  "scripts": {
+    "ios:add": "cap add ios",
+    "ios:sync": "cap sync ios",
+    "ios:open": "cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/ios": "^6.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0",
+    "typescript": "^5.7.2"
+  }
+}

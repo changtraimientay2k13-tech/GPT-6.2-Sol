@@ -1,0 +1,268 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import {
+  Menu, Plus, MessageSquare, Trash2, Pencil, Sun, Moon, Send,
+  Bot, User, Copy, Check, PanelLeftClose, PanelLeftOpen, Sparkles
+} from "lucide-react";
+
+type Message = { id: string; role: "user" | "assistant"; content: string; createdAt: number };
+type Chat = { id: string; title: string; messages: Message[]; updatedAt: number };
+
+const STORAGE_KEY = "mygpt-a6api-chats-v1";
+const TITLE_LIMIT = 30;
+const makeId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+function CodeBlock({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
+  const [copied, setCopied] = useState(false);
+  const code = String(children ?? "").replace(/\n$/, "");
+  return (
+    <div className="code-wrap">
+      <div className="code-head">
+        <span>Code</span>
+        <button onClick={async () => {
+          await navigator.clipboard.writeText(code);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}><Copy size={13} /> {copied ? "Đã chép" : "Sao chép"}</button>
+      </div>
+      <pre {...props}><code>{code}</code></pre>
+    </div>
+  );
+}
+
+export default function Home() {
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [activeId, setActiveId] = useState("");
+  const [input, setInput] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [dark, setDark] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [ready, setReady] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved) as Chat[];
+        if (Array.isArray(parsed)) {
+          setChats(parsed);
+          if (parsed.length) setActiveId(parsed.sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+        }
+      }
+      const savedTheme = localStorage.getItem("mygpt-theme");
+      if (savedTheme) setDark(savedTheme === "dark");
+    } catch {}
+    setReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
+  }, [chats, ready]);
+
+  useEffect(() => {
+    if (ready) localStorage.setItem("mygpt-theme", dark ? "dark" : "light");
+  }, [dark, ready]);
+
+  const activeChat = useMemo(() => chats.find((c) => c.id === activeId), [chats, activeId]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [activeChat?.messages, loading]);
+
+  function newChat() {
+    const chat: Chat = { id: makeId(), title: "Cuộc trò chuyện mới", messages: [], updatedAt: Date.now() };
+    setChats((prev) => [chat, ...prev]);
+    setActiveId(chat.id);
+    setInput("");
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }
+
+  function updateChat(id: string, updater: (chat: Chat) => Chat) {
+    setChats((prev) => prev.map((c) => c.id === id ? updater(c) : c));
+  }
+
+  async function sendMessage() {
+    const text = input.trim();
+    if (!text || loading) return;
+
+    let chat = activeChat;
+    if (!chat) {
+      chat = { id: makeId(), title: "Cuộc trò chuyện mới", messages: [], updatedAt: Date.now() };
+      setChats((prev) => [chat!, ...prev]);
+      setActiveId(chat.id);
+    }
+
+    const userMessage: Message = { id: makeId(), role: "user", content: text, createdAt: Date.now() };
+    const priorMessages = chat.messages;
+    const nextMessages = [...priorMessages, userMessage];
+    const chatId = chat.id;
+    const title = priorMessages.length === 0
+      ? (text.length > TITLE_LIMIT ? text.slice(0, TITLE_LIMIT) + "…" : text)
+      : chat.title;
+
+    setChats((prev) => {
+      const existing = prev.find((c) => c.id === chatId);
+      const updated: Chat = existing
+        ? { ...existing, title, messages: nextMessages, updatedAt: Date.now() }
+        : { ...chat!, title, messages: nextMessages, updatedAt: Date.now() };
+      return [updated, ...prev.filter((c) => c.id !== chatId)];
+    });
+    setInput("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          messages: nextMessages.map(({ role, content }) => ({ role, content })),
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Lỗi ${response.status}`);
+      const assistantMessage: Message = {
+        id: makeId(), role: "assistant", content: data.reply, createdAt: Date.now()
+      };
+      updateChat(chatId, (c) => ({
+        ...c, messages: [...c.messages, assistantMessage], updatedAt: Date.now()
+      }));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Đã xảy ra lỗi không xác định.";
+      const errorMessage: Message = {
+        id: makeId(), role: "assistant",
+        content: `**Không gửi được tin nhắn.**\n\n${message}\n\nHãy kiểm tra cấu hình A6API và thử lại.`,
+        createdAt: Date.now()
+      };
+      updateChat(chatId, (c) => ({
+        ...c, messages: [...c.messages, errorMessage], updatedAt: Date.now()
+      }));
+    } finally {
+      setLoading(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  function deleteChat(id: string) {
+    const remaining = chats.filter((c) => c.id !== id);
+    setChats(remaining);
+    if (activeId === id) setActiveId(remaining[0]?.id || "");
+  }
+
+  function renameChat(chat: Chat) {
+    const name = window.prompt("Đặt tên cuộc trò chuyện:", chat.title);
+    if (name?.trim()) updateChat(chat.id, (c) => ({ ...c, title: name.trim() }));
+  }
+
+  async function copyText(text: string) {
+    await navigator.clipboard.writeText(text);
+  }
+
+  return (
+    <main className={dark ? "app dark" : "app light"}>
+      <aside className={`sidebar ${sidebarOpen ? "show" : "hide"}`}>
+        <div className="side-top">
+          <div className="brand"><div className="brand-mark"><Sparkles size={19}/></div><span>MyGPT</span></div>
+          <button className="icon-btn mobile-close" aria-label="Đóng menu" onClick={() => setSidebarOpen(false)}><PanelLeftClose size={18}/></button>
+        </div>
+        <button className="new-chat" onClick={newChat}><Plus size={18}/> Cuộc trò chuyện mới</button>
+        <div className="history-label">Gần đây</div>
+        <div className="chat-list">
+          {chats.slice().sort((a,b) => b.updatedAt-a.updatedAt).map((chat) => (
+            <div key={chat.id} className={`chat-item ${activeId === chat.id ? "selected" : ""}`}>
+              <button className="chat-select" onClick={() => { setActiveId(chat.id); setSidebarOpen(false); }}>
+                <MessageSquare size={16}/><span>{chat.title}</span>
+              </button>
+              <div className="chat-actions">
+                <button title="Đổi tên" onClick={() => renameChat(chat)}><Pencil size={14}/></button>
+                <button title="Xóa" onClick={() => deleteChat(chat.id)}><Trash2 size={14}/></button>
+              </div>
+            </div>
+          ))}
+          {chats.length === 0 && <p className="empty-history">Chưa có cuộc trò chuyện</p>}
+        </div>
+        <div className="sidebar-bottom">
+          <div className="model-chip"><span className="status-dot"/><span>GPT-6.2 Sol</span><span className="free-tag">FREE</span></div>
+          <div className="storage-note">Lịch sử được lưu trên trình duyệt này.</div>
+        </div>
+      </aside>
+
+      <section className="main-panel">
+        <header className="topbar">
+          <div className="top-left">
+            <button className="icon-btn" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="Bật tắt thanh bên">
+              {sidebarOpen ? <PanelLeftClose size={19}/> : <PanelLeftOpen size={19}/>}
+            </button>
+            <span className="top-title">MyGPT <span className="model-muted">/ GPT-6.2 Sol</span></span>
+          </div>
+          <div className="top-right">
+            <button className="icon-btn" onClick={() => setDark(!dark)} title="Đổi giao diện">{dark ? <Sun size={18}/> : <Moon size={18}/>}</button>
+            <button className="new-chat small-new" onClick={newChat}><Plus size={16}/> Mới</button>
+          </div>
+        </header>
+
+        <div className="conversation">
+          {!activeChat || activeChat.messages.length === 0 ? (
+            <div className="welcome">
+              <div className="welcome-icon"><Sparkles size={25}/></div>
+              <h1>Hôm nay mày muốn hỏi gì?</h1>
+              <p>Trò chuyện với AI cá nhân được kết nối qua A6API.</p>
+              <div className="suggestions">
+                {["Giải thích một chủ đề khó hiểu", "Viết code giúp tao", "Lên kế hoạch cho một dự án"].map((s) => (
+                  <button key={s} onClick={() => { setInput(s); inputRef.current?.focus(); }}>{s}<span>↗</span></button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="messages">
+              {activeChat.messages.map((message) => (
+                <article className={`message ${message.role}`} key={message.id}>
+                  <div className="avatar">{message.role === "assistant" ? <Bot size={18}/> : <User size={18}/>}</div>
+                  <div className="message-body">
+                    <div className="message-author">{message.role === "assistant" ? "MyGPT" : "Bạn"}</div>
+                    <div className="markdown"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{
+                      code({ className, children, ...props }) {
+                        const isBlock = Boolean(className);
+                        return isBlock
+                          ? <CodeBlock {...props}>{children}</CodeBlock>
+                          : <code className="inline-code">{children}</code>;
+                      }
+                    }}>{message.content}</ReactMarkdown></div>
+                    <div className="message-tools">
+                      <button onClick={() => copyText(message.content)}><Copy size={14}/> Sao chép</button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+              {loading && <div className="typing"><div className="avatar"><Bot size={18}/></div><div><span></span><span></span><span></span></div></div>}
+              <div ref={bottomRef}/>
+            </div>
+          )}
+        </div>
+
+        <div className="composer-area">
+          <div className="composer">
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
+              placeholder="Nhắn tin cho MyGPT..."
+              rows={1}
+              disabled={loading}
+            />
+            <button className="send-btn" onClick={sendMessage} disabled={!input.trim() || loading} aria-label="Gửi tin nhắn">
+              <Send size={18}/>
+            </button>
+          </div>
+          <p className="disclaimer">MyGPT có thể mắc lỗi. Hãy kiểm tra thông tin quan trọng.</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
