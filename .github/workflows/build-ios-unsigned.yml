@@ -1,0 +1,59 @@
+
+name: Build GPT-6.2 Sol Unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios-wrapper/**"
+      - ".github/workflows/build-ios-unsigned.yml"
+
+jobs:
+  build:
+    runs-on: macos-14
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install Capacitor dependencies
+        working-directory: ios-wrapper
+        run: |
+          npm install
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Build iOS app
+        working-directory: ios-wrapper
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Package unsigned IPA
+        working-directory: ios-wrapper
+        run: |
+          mkdir -p Payload
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
+          test -n "$APP_PATH"
+          cp -R "$APP_PATH" Payload/
+          zip -r GPT-6.2-Sol-unsigned.ipa Payload
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: GPT-6.2-Sol-unsigned-IPA
+          path: ios-wrapper/GPT-6.2-Sol-unsigned.ipa
+          retention-days: 7
