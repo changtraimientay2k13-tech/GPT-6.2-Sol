@@ -1,3 +1,4 @@
+
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -5,8 +6,7 @@ const config: CapacitorConfig = {
   appName: 'GPT-6.2 Sol',
   webDir: 'www',
   server: {
-    // Replace with the HTTPS URL of your deployed MyGPT website.
-    url: 'https://YOUR-MYGPT-DOMAIN.vercel.app',
+    url: 'https://gpt-6-2-sol-eight.vercel.app',
     cleartext: false
   }
 };
