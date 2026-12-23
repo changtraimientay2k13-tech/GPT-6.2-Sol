@@ -10,39 +10,53 @@ permissions:
 jobs:
   unpack:
     runs-on: ubuntu-latest
+
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - name: Debug repository files
+      - name: Find and extract ZIP
         run: |
-          echo "CURRENT DIRECTORY:"
-          pwd
-          echo "FILES:"
-          find . -maxdepth 3 -type f -print
-          echo "ZIP FILES:"
-          find . -type f -iname "*.zip" -print
+          set -e
 
-      - name: Extract ZIP
-        run: |
-          ZIP=$(find . -type f -iname "*.zip" | head -n 1)
+          ZIP_FILE=$(find . -type f -name "*.zip" -not -path "./.git/*" | head -n 1)
 
-          if [ -z "$ZIP" ]; then
-            echo "ERROR: No ZIP file found"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: No ZIP file found in repository."
             exit 1
           fi
 
-          echo "Extracting: $ZIP"
-          unzip -t "$ZIP"
-          mkdir -p extracted
-          unzip -o "$ZIP" -d extracted
-          cp -a extracted/. .
-          rm -rf extracted
-          rm -f "$ZIP"
+          echo "Found ZIP: $ZIP_FILE"
 
-      - name: Commit changes
+          unzip -t "$ZIP_FILE"
+
+          mkdir -p extracted
+          unzip -o "$ZIP_FILE" -d extracted
+
+          cp -a extracted/. .
+
+          rm -rf extracted
+          rm -f "$ZIP_FILE"
+
+      - name: Commit extracted source
         run: |
+          set -e
+
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
           git add -A
-          git commit -m "Extract source files" || echo "Nothing to commit"
-          git push
+
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+
+          git commit -m "Extract GPT-6.2-Sol source"
+
+          git fetch origin main
+          git rebase origin/main
+          git push origin HEAD:main
