@@ -7,6 +7,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: unpack-gpt62sol-main
+  cancel-in-progress: false
+
 jobs:
   unpack:
     runs-on: ubuntu-latest
@@ -17,6 +21,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
+          persist-credentials: true
 
       - name: Find and extract ZIP
         run: |
@@ -25,23 +30,20 @@ jobs:
           ZIP_FILE=$(find . -type f -name "*.zip" -not -path "./.git/*" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: No ZIP file found in repository."
+            echo "ERROR: No ZIP file found."
             exit 1
           fi
 
-          echo "Found ZIP: $ZIP_FILE"
-
+          echo "Found: $ZIP_FILE"
           unzip -t "$ZIP_FILE"
 
           mkdir -p extracted
           unzip -o "$ZIP_FILE" -d extracted
-
           cp -a extracted/. .
-
           rm -rf extracted
           rm -f "$ZIP_FILE"
 
-      - name: Commit extracted source
+      - name: Commit and push safely
         run: |
           set -e
 
@@ -51,12 +53,30 @@ jobs:
           git add -A
 
           if git diff --cached --quiet; then
-            echo "No changes to commit"
+            echo "No changes to commit."
             exit 0
           fi
 
           git commit -m "Extract GPT-6.2-Sol source"
 
-          git fetch origin main
-          git rebase origin/main
-          git push origin HEAD:main
+          for attempt in 1 2 3 4 5; do
+            echo "Push attempt $attempt"
+
+            git fetch origin main
+
+            if ! git rebase origin/main; then
+              echo "ERROR: Rebase conflict."
+              git rebase --abort
+              exit 1
+            fi
+
+            if git push origin HEAD:main; then
+              echo "SUCCESS: Source pushed to main."
+              exit 0
+            fi
+
+            sleep 3
+          done
+
+          echo "ERROR: Could not push after 5 attempts."
+          exit 1
