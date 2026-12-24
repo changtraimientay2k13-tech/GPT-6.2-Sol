@@ -28,10 +28,33 @@ workflows:
             npx cap add ios
           fi
           npx cap sync ios
-      - name: Install CocoaPods
+      - name: Bump iOS deployment target to 15.0 & Install CocoaPods
         script: |
           set -e
           cd ios-wrapper/ios/App
+
+          # Nâng deployment target trong project.pbxproj của App
+          sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = 13\.[0-9];/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' App.xcodeproj/project.pbxproj
+
+          # Đảm bảo Podfile dùng platform :ios, '15.0' và ép các pod về >= 15.0
+          if grep -q "platform :ios" Podfile; then
+            sed -i '' "s/platform :ios, '[0-9.]*'/platform :ios, '15.0'/g" Podfile
+          fi
+
+          cat << 'EOF' >> Podfile
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    target.build_configurations.each do |config|
+      current = config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'].to_f
+      if current < 15.0
+        config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      end
+    end
+  end
+end
+EOF
+
           pod install
       - name: Build unsigned iOS app & package IPA
         script: |
@@ -43,6 +66,7 @@ workflows:
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
