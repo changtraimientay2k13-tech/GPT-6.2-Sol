@@ -1,5 +1,4 @@
-
-name: Build GPT-6.2 Sol Unsigned IPA
+name: Build Unsigned IPA for ESign
 
 on:
   workflow_dispatch:
@@ -23,19 +22,22 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Capacitor dependencies
+      - name: Install dependencies & sync Capacitor
         working-directory: ios-wrapper
         run: |
           npm install
-          npx cap add ios
+          # Nếu có script build web (vd: vite/react) thì chạy dòng dưới:
+          # npm run build
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
           npx cap sync ios
 
       - name: Install CocoaPods dependencies
         working-directory: ios-wrapper/ios/App
-        run: |
-          pod install
+        run: pod install
 
-      - name: Build iOS app
+      - name: Build iOS app (Unsigned)
         working-directory: ios-wrapper
         run: |
           xcodebuild \
@@ -45,20 +47,33 @@ jobs:
             -sdk iphoneos \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
             build
+
+      - name: Verify app contents
+        working-directory: ios-wrapper
+        run: |
+          set -e
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+          echo "=== APP SIZE ==="
+          du -sh "$APP_PATH"
+          echo "=== WEB PUBLIC DIR ==="
+          ls -lah "$APP_PATH/public" || echo "Không thấy thư mục public!"
+          echo "=== FRAMEWORKS ==="
+          ls -lah "$APP_PATH/Frameworks" || echo "Không có Frameworks ngoài"
 
       - name: Package unsigned IPA
         working-directory: ios-wrapper
         run: |
           set -e
-          mkdir -p Payload
-          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
-          if [ -z "$APP_PATH" ]; then
-            echo "ERROR: Không tìm thấy file .app"
-            exit 1
-          fi
-          cp -R "$APP_PATH" Payload/
-          zip -r GPT-6.2-Sol-unsigned.ipa Payload
+          rm -rf Payload GPT-6.2-Sol-unsigned.ipa
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+          /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
+          ls -lh GPT-6.2-Sol-unsigned.ipa
 
       - name: Upload IPA
         uses: actions/upload-artifact@v4
