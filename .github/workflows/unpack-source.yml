@@ -1,4 +1,3 @@
-
 name: Unpack GPT-6.2-Sol source
 
 on:
@@ -6,6 +5,8 @@ on:
   push:
     branches:
       - main
+    paths:
+      - "*.zip"
 
 permissions:
   contents: write
@@ -26,16 +27,19 @@ jobs:
           fetch-depth: 0
 
       - name: Extract source ZIP
+        id: extract
         run: |
           set -e
 
           ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "No ZIP file found."
-            exit 1
+            echo "No ZIP file found. Skipping unpack."
+            echo "has_zip=false" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
 
+          echo "has_zip=true" >> "$GITHUB_OUTPUT"
           echo "Found: $ZIP_FILE"
           unzip -t "$ZIP_FILE"
 
@@ -53,6 +57,7 @@ jobs:
           rm -f "$ZIP_FILE"
 
       - name: Commit source files
+        if: steps.extract.outputs.has_zip == 'true'
         run: |
           set -e
 
