@@ -29,7 +29,7 @@ workflows:
           set -euo pipefail
           chmod +x ios-wrapper/scripts/bump-ios-target.sh
           ./ios-wrapper/scripts/bump-ios-target.sh
-      - name: Add Scene lifecycle & Archive unsigned iOS app
+      - name: Restore default Capacitor lifecycle & Archive unsigned iOS app
         script: |
           set -euo pipefail
           cd ios-wrapper
@@ -38,35 +38,14 @@ workflows:
           PLIST="$APP_DIR/Info.plist"
           SCENE_FILE="$APP_DIR/SceneDelegate.swift"
 
-          mkdir -p "$APP_DIR" build
+          mkdir -p build
+          rm -f "$SCENE_FILE"
 
-          cat << 'EOF' > "$SCENE_FILE"
-          import UIKit
-          import Capacitor
-
-          class SceneDelegate: UIResponder, UIWindowSceneDelegate {
-              var window: UIWindow?
-
-              func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
-                  guard let windowScene = (scene as? UIWindowScene) else { return }
-                  if window == nil {
-                      let w = UIWindow(windowScene: windowScene)
-                      w.rootViewController = CAPBridgeViewController()
-                      self.window = w
-                      w.makeKeyAndVisible()
-                  }
-              }
-          }
-          EOF
-
-          /usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest" "$PLIST" 2>/dev/null || true
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest dict" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes bool false" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations dict" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication array" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0 dict" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneConfigurationName string Default Configuration" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName string \$(PRODUCT_MODULE_NAME).SceneDelegate" "$PLIST"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :UIMainStoryboardFile string Main" "$PLIST" 2>/dev/null || \
+              /usr/libexec/PlistBuddy -c "Set :UIMainStoryboardFile Main" "$PLIST" || true
+          fi
 
           set +e
           xcodebuild \
@@ -98,5 +77,9 @@ workflows:
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
+
+          echo "--- SIZE CHECK ---"
+          du -sh "$APP_PATH" "$APP_PATH/Frameworks" "Payload" "GPT-6.2-Sol-unsigned.ipa" 2>/dev/null || true
+          ls -la "$APP_PATH/Frameworks" 2>/dev/null || true
     artifacts:
       - ios-wrapper/GPT-6.2-Sol-unsigned.ipa
