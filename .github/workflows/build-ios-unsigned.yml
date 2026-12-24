@@ -1,34 +1,41 @@
 name: Build GPT-6.2 Sol Unsigned IPA
-
 on:
   workflow_dispatch:
   push:
     branches:
       - main
     paths:
+      - "app/**"
       - "ios-wrapper/**"
+      - "package.json"
+      - "package-lock.json"
+      - "next.config.ts"
       - ".github/workflows/build-ios-unsigned.yml"
-
 concurrency:
   group: build-ios-unsigned-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
   build:
+    name: Build unsigned iOS IPA
     runs-on: macos-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-          cache-dependency-path: ios-wrapper/package-lock.json
-
-      - name: Install dependencies & build web
+      - name: Install root dependencies
+        run: |
+          set -e
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+      - name: Build Next.js application
+        run: npm run build
+      - name: Setup iOS wrapper dependencies
         working-directory: ios-wrapper
         run: |
           set -e
@@ -37,28 +44,18 @@ jobs:
           else
             npm install
           fi
-
-          # Nếu dự án có script build web (dist/www/build) thì bật lên:
-          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
-            npm run build
-          fi
-
-      - name: Sync Capacitor iOS
+      - name: Prepare Capacitor iOS
         working-directory: ios-wrapper
         run: |
           set -e
-          if [ ! -d "ios" ]; then
+          if [ ! -d ios ]; then
             npx cap add ios
           fi
           npx cap sync ios
-
       - name: Install CocoaPods dependencies
         working-directory: ios-wrapper/ios/App
-        run: |
-          set -e
-          pod install --repo-update
-
-      - name: Build iOS app (Unsigned)
+        run: pod install --repo-update
+      - name: Build iOS app unsigned
         working-directory: ios-wrapper
         run: |
           set -e
@@ -73,8 +70,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
-
-      - name: Verify app contents
+      - name: Verify app
         working-directory: ios-wrapper
         run: |
           set -e
@@ -82,29 +78,19 @@ jobs:
           test -d "$APP_PATH"
           test -f "$APP_PATH/Info.plist"
           test -f "$APP_PATH/App"
-
-          echo "=== APP SIZE ==="
+          echo "App size:"
           du -sh "$APP_PATH"
-
-          echo "=== WEB ASSETS ==="
-          ls -lah "$APP_PATH/public" 2>/dev/null || true
-          find "$APP_PATH" -maxdepth 3 -name "index.html" || echo "Cảnh báo: không thấy index.html"
-
-          echo "=== FRAMEWORKS ==="
-          ls -lah "$APP_PATH/Frameworks" 2>/dev/null || echo "Không có Frameworks ngoài"
-
       - name: Package unsigned IPA
         working-directory: ios-wrapper
         run: |
           set -e
           rm -rf Payload GPT-6.2-Sol-unsigned.ipa
           mkdir -p Payload
-          cp -R "build/Build/Products/Release-iphoneos/App.app" Payload/
+          cp -R build/Build/Products/Release-iphoneos/App.app Payload/
           /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
+          test -s GPT-6.2-Sol-unsigned.ipa
           ls -lh GPT-6.2-Sol-unsigned.ipa
-          unzip -l GPT-6.2-Sol-unsigned.ipa | head -n 40
-
-      - name: Upload IPA
+      - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: GPT-6.2-Sol-unsigned-IPA
