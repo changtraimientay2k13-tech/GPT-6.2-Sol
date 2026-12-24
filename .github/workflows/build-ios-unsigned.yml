@@ -1,4 +1,6 @@
+
 name: Build GPT-6.2 Sol Unsigned IPA
+
 on:
   workflow_dispatch:
   push:
@@ -11,20 +13,25 @@ on:
       - "package-lock.json"
       - "next.config.ts"
       - ".github/workflows/build-ios-unsigned.yml"
+
 concurrency:
   group: build-ios-unsigned-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
   build:
     name: Build unsigned iOS IPA
     runs-on: macos-latest
+
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Install root dependencies
         run: |
           set -e
@@ -33,8 +40,10 @@ jobs:
           else
             npm install
           fi
+
       - name: Build Next.js application
         run: npm run build
+
       - name: Setup iOS wrapper dependencies
         working-directory: ios-wrapper
         run: |
@@ -44,6 +53,7 @@ jobs:
           else
             npm install
           fi
+
       - name: Prepare Capacitor iOS
         working-directory: ios-wrapper
         run: |
@@ -52,9 +62,47 @@ jobs:
             npx cap add ios
           fi
           npx cap sync ios
+
+      - name: Set GPT-6.2 Sol App Icon
+        working-directory: ios-wrapper
+        run: |
+          set -e
+
+          ICON_SOURCE="$(find . -maxdepth 1 -type f -iname '*.png' ! -name 'AppIcon-1024.png' | head -n 1)"
+
+          if [ -z "$ICON_SOURCE" ]; then
+            echo "ERROR: No PNG icon found in ios-wrapper"
+            exit 1
+          fi
+
+          ICON_SET="ios/App/App/Assets.xcassets/AppIcon.appiconset"
+          mkdir -p "$ICON_SET"
+
+          sips -s format png -z 1024 1024 "$ICON_SOURCE" --out "$ICON_SET/AppIcon-1024.png"
+
+          cat > "$ICON_SET/Contents.json" <<'EOF'
+          {
+            "images": [
+              {
+                "filename": "AppIcon-1024.png",
+                "idiom": "universal",
+                "platform": "ios",
+                "size": "1024x1024"
+              }
+            ],
+            "info": {
+              "author": "xcode",
+              "version": 1
+            }
+          }
+          EOF
+
+          echo "Installed app icon from $ICON_SOURCE"
+
       - name: Install CocoaPods dependencies
         working-directory: ios-wrapper/ios/App
         run: pod install --repo-update
+
       - name: Build iOS app unsigned
         working-directory: ios-wrapper
         run: |
@@ -70,6 +118,7 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             AD_HOC_CODE_SIGNING_ALLOWED=NO \
             build
+
       - name: Verify app
         working-directory: ios-wrapper
         run: |
@@ -80,6 +129,7 @@ jobs:
           test -f "$APP_PATH/App"
           echo "App size:"
           du -sh "$APP_PATH"
+
       - name: Package unsigned IPA
         working-directory: ios-wrapper
         run: |
@@ -90,6 +140,7 @@ jobs:
           /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
           test -s GPT-6.2-Sol-unsigned.ipa
           ls -lh GPT-6.2-Sol-unsigned.ipa
+
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
