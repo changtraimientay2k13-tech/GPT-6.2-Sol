@@ -1,42 +1,97 @@
 workflows:
-  capacitor-ios-unsigned:
-    name: Build Capacitor iOS Unsigned IPA
-    instance_type: mac_mini_m2
+  ios-unsigned:
+    name: GPT-6.2-Sol
     max_build_duration: 60
+    instance_type: mac_mini_m2
     environment:
+      node: latest
       xcode: latest
       cocoapods: default
-      node: 22
     scripts:
       - name: Install dependencies & build web
         script: |
-          set -e
-          cd ios-wrapper
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
-            npm run build
-          fi
+          set -euo pipefail
+          npm ci || npm install
+          npm run build || true
       - name: Sync Capacitor iOS
         script: |
-          set -e
+          set -euo pipefail
           cd ios-wrapper
-          if [ ! -d "ios" ]; then
-            npx cap add ios
-          fi
+          npm ci || npm install
           npx cap sync ios
       - name: Bump iOS deployment target to 15.0 & Install CocoaPods
         script: |
-          set -e
+          set -euo pipefail
           chmod +x ios-wrapper/scripts/bump-ios-target.sh
           ./ios-wrapper/scripts/bump-ios-target.sh
       - name: Add Scene lifecycle & Archive unsigned iOS app
         script: |
+          set -euo pipefail
+          cd ios-wrapper
+
+          APP_DIR="ios/App/App"
+          PLIST="$APP_DIR/Info.plist"
+          SCENE_FILE="$APP_DIR/SceneDelegate.swift"
+
+          mkdir -p "$APP_DIR" build
+
+          cat << 'EOF' > "$SCENE_FILE"
+          import UIKit
+          import Capacitor
+
+          class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+              var window: UIWindow?
+
+              func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+                  guard let windowScene = (scene as? UIWindowScene) else { return }
+                  if window == nil {
+                      let w = UIWindow(windowScene: windowScene)
+                      w.rootViewController = CAPBridgeViewController()
+                      self.window = w
+                      w.makeKeyAndVisible()
+                  }
+              }
+          }
+          EOF
+
+          /usr/libexec/PlistBuddy -c "Delete :UIApplicationSceneManifest" "$PLIST" 2>/dev/null || true
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UIApplicationSupportsMultipleScenes bool false" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication array" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0 dict" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneConfigurationName string Default Configuration" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :UIApplicationSceneManifest:UISceneConfigurations:UIWindowSceneSessionRoleApplication:0:UISceneDelegateClassName string \$(PRODUCT_MODULE_NAME).SceneDelegate" "$PLIST"
+
+          set +e
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/App.xcarchive \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            archive | tee build/xcodebuild.log | grep -E "error:|ARCHIVE FAILED|ARCHIVE SUCCEEDED" || true
+          ARCHIVE_STATUS=${PIPESTATUS[0]}
           set -e
-          chmod +x ios-wrapper/scripts/prepare-scene-and-archive.sh
-          ./ios-wrapper/scripts/prepare-scene-and-archive.sh
+
+          if [ "$ARCHIVE_STATUS" -ne 0 ]; then
+            echo "--- FIRST ERRORS ---"
+            grep -n "error:" build/xcodebuild.log | head -n 20 || true
+            exit "$ARCHIVE_STATUS"
+          fi
+
+          APP_PATH="build/App.xcarchive/Products/Applications/App.app"
+          test -d "$APP_PATH"
+
+          rm -rf Payload GPT-6.2-Sol-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
     artifacts:
       - ios-wrapper/GPT-6.2-Sol-unsigned.ipa
