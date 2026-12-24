@@ -11,13 +11,13 @@ workflows:
       - name: Install dependencies & build web
         script: |
           set -euo pipefail
-          npm ci || npm install
+          npm install
           npm run build || true
       - name: Sync Capacitor iOS
         script: |
           set -euo pipefail
           cd ios-wrapper
-          npm ci || npm install
+          npm install
           npx cap sync ios
       - name: Bump iOS deployment target to 15.0 & Install CocoaPods
         script: |
