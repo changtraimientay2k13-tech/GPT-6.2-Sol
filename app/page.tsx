@@ -67,12 +67,32 @@ function isTextFile(file: File) {
   return TEXT_EXTS.some((ext) => lower.endsWith(ext));
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
+function compressImageToDataUrl(
+  file: File,
+  maxSide = 1024,
+  quality = 0.78
+): Promise<string> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const w = Math.max(1, Math.round(img.width * scale));
+      const h = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("Không tạo được canvas."));
+      ctx.drawImage(img, 0, 0, w, h);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Không đọc được ảnh."));
+    };
+    img.src = url;
   });
 }
 
@@ -155,7 +175,6 @@ export default function Home() {
   useEffect(() => {
     if (!ready) return;
     try {
-      // Tránh tràn quota localStorage vì base64 ảnh khá nặng
       const slimChats = chats.map((c) => ({
         ...c,
         messages: c.messages.map((m) => ({
@@ -186,7 +205,9 @@ export default function Home() {
   );
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    bottomRef.current?.scrollIntoView({
+      behavior: loading ? "auto" : "smooth",
+    });
   }, [activeChat?.messages, loading]);
 
   function resizeTextarea() {
@@ -212,11 +233,11 @@ export default function Home() {
         continue;
       }
       if (file.type.startsWith("image/")) {
-        const dataUrl = await readFileAsDataUrl(file);
+        const dataUrl = await compressImageToDataUrl(file);
         next.push({
           id: makeId(),
           name: file.name,
-          mimeType: file.type,
+          mimeType: "image/jpeg",
           size: file.size,
           kind: "image",
           dataUrl,
@@ -270,10 +291,19 @@ export default function Home() {
   }
 
   function buildApiMessages(msgs: Message[]) {
-    return msgs.slice(-20).map((m) => {
-      const imgs = (m.attachments || []).filter(
-        (a) => a.kind === "image" && a.dataUrl
-      );
+    const lastUserIndex =
+      [...msgs]
+        .map((item, idx) => ({ item, idx }))
+        .filter(({ item }) => item.role === "user")
+        .at(-1)?.idx ?? -1;
+
+    const startIdx = Math.max(0, msgs.length - 10);
+    return msgs.slice(startIdx).map((m, idx) => {
+      const globalIdx = startIdx + idx;
+      const allowImages = globalIdx === lastUserIndex;
+      const imgs = allowImages
+        ? (m.attachments || []).filter((a) => a.kind === "image" && a.dataUrl)
+        : [];
       const texts = (m.attachments || []).filter(
         (a) => a.kind === "text" && a.textContent
       );
