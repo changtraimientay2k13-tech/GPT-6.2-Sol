@@ -22,6 +22,8 @@ workflows:
             npx cap add ios
           fi
           npx cap sync ios
+          ls -la ios/App/App/capacitor.config.json || true
+          cat ios/App/App/capacitor.config.json || true
       - name: Bump iOS deployment target to 15.0 & Install CocoaPods
         script: |
           set -euo pipefail
