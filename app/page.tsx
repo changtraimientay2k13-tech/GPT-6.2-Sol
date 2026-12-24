@@ -3,25 +3,41 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
-  Plus, MessageSquare, Trash2, Pencil, Sun, Moon, Send,
-  Bot, User, Copy, PanelLeftClose, PanelLeftOpen, Sparkles
+  Plus,
+  MessageSquare,
+  Trash2,
+  Pencil,
+  Sun,
+  Moon,
+  Send,
+  Bot,
+  User,
+  Copy,
+  Check,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sparkles,
 } from "lucide-react";
+
 type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt: number;
 };
+
 type Chat = {
   id: string;
   title: string;
   messages: Message[];
   updatedAt: number;
 };
+
 const STORAGE_KEY = "mygpt-a6api-chats-v1";
 const TITLE_LIMIT = 30;
 const makeId = () =>
   `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
 function CodeBlock({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
   const [copied, setCopied] = useState(false);
   const code = String(children ?? "").replace(/\n$/, "");
@@ -30,13 +46,15 @@ function CodeBlock({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
       <div className="code-head">
         <span>Code</span>
         <button
+          type="button"
           onClick={async () => {
             await navigator.clipboard.writeText(code);
             setCopied(true);
             setTimeout(() => setCopied(false), 1500);
           }}
         >
-          <Copy size={13} /> {copied ? "Đã chép" : "Sao chép"}
+          {copied ? <Check size={13} /> : <Copy size={13} />}{" "}
+          {copied ? "Đã chép" : "Sao chép"}
         </button>
       </div>
       <pre {...props}>
@@ -45,6 +63,7 @@ function CodeBlock({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
     </div>
   );
 }
+
 export default function Home() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState("");
@@ -52,9 +71,12 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -74,26 +96,45 @@ export default function Home() {
       if (savedTheme) {
         setDark(savedTheme === "dark");
       }
+      if (window.innerWidth <= 768) {
+        setSidebarOpen(false);
+      }
     } catch {}
     setReady(true);
   }, []);
+
   useEffect(() => {
     if (ready) {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
     }
   }, [chats, ready]);
+
   useEffect(() => {
     if (ready) {
       localStorage.setItem("mygpt-theme", dark ? "dark" : "light");
     }
   }, [dark, ready]);
+
   const activeChat = useMemo(
     () => chats.find((c) => c.id === activeId),
     [chats, activeId]
   );
+
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [activeChat?.messages, loading]);
+
+  function resizeTextarea() {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }
+
+  useEffect(() => {
+    resizeTextarea();
+  }, [input]);
+
   function newChat() {
     const chat: Chat = {
       id: makeId(),
@@ -104,16 +145,20 @@ export default function Home() {
     setChats((prev) => [chat, ...prev]);
     setActiveId(chat.id);
     setInput("");
+    if (window.innerWidth <= 768) {
+      setSidebarOpen(false);
+    }
     setTimeout(() => inputRef.current?.focus(), 50);
   }
+
   function updateChat(id: string, updater: (chat: Chat) => Chat) {
-    setChats((prev) =>
-      prev.map((c) => (c.id === id ? updater(c) : c))
-    );
+    setChats((prev) => prev.map((c) => (c.id === id ? updater(c) : c)));
   }
+
   async function sendMessage() {
     const text = input.trim();
     if (!text || loading) return;
+
     let chat = activeChat;
     if (!chat) {
       chat = {
@@ -125,6 +170,7 @@ export default function Home() {
       setChats((prev) => [chat!, ...prev]);
       setActiveId(chat.id);
     }
+
     const userMessage: Message = {
       id: makeId(),
       role: "user",
@@ -141,12 +187,14 @@ export default function Home() {
           ? text.slice(0, TITLE_LIMIT) + "…"
           : text
         : chat.title;
+
     const assistantPlaceholder: Message = {
       id: assistantId,
       role: "assistant",
       content: "",
       createdAt: Date.now(),
     };
+
     setChats((prev) => {
       const existing = prev.find((c) => c.id === chatId);
       const updated: Chat = existing
@@ -164,34 +212,39 @@ export default function Home() {
           };
       return [updated, ...prev.filter((c) => c.id !== chatId)];
     });
+
     setInput("");
+    if (inputRef.current) inputRef.current.style.height = "auto";
     setLoading(true);
+
     try {
       const response = await fetch("/api/chat", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           messages: nextMessages
             .slice(-20)
             .map(({ role, content }) => ({ role, content })),
         }),
       });
+
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
         throw new Error(
           data.error || `Máy chủ trả về lỗi ${response.status}`
         );
       }
+
       if (!response.body) {
         throw new Error("Trình duyệt không nhận được dữ liệu streaming.");
       }
+
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let buffer = "";
       let fullReply = "";
       let finished = false;
+
       function updateReply(content: string) {
         updateChat(chatId, (c) => ({
           ...c,
@@ -201,6 +254,7 @@ export default function Home() {
           updatedAt: Date.now(),
         }));
       }
+
       function processLine(line: string) {
         const trimmed = line.trim();
         if (!trimmed.startsWith("data:")) return;
@@ -221,6 +275,7 @@ export default function Home() {
           throw error;
         }
       }
+
       while (!finished) {
         const { value, done } = await reader.read();
         if (done) {
@@ -234,10 +289,12 @@ export default function Home() {
           processLine(line);
         }
       }
+
       buffer += decoder.decode();
       if (buffer.trim()) {
         processLine(buffer);
       }
+
       if (!fullReply.trim()) {
         throw new Error(
           "API không trả về nội dung. Hãy kiểm tra khả năng hỗ trợ streaming của A6API."
@@ -264,9 +321,12 @@ export default function Home() {
       }));
     } finally {
       setLoading(false);
-      inputRef.current?.focus();
+      if (window.innerWidth > 768) {
+        inputRef.current?.focus();
+      }
     }
   }
+
   function deleteChat(id: string) {
     const remaining = chats.filter((c) => c.id !== id);
     setChats(remaining);
@@ -274,11 +334,9 @@ export default function Home() {
       setActiveId(remaining[0]?.id || "");
     }
   }
+
   function renameChat(chat: Chat) {
-    const name = window.prompt(
-      "Đặt tên cuộc trò chuyện:",
-      chat.title
-    );
+    const name = window.prompt("Đặt tên cuộc trò chuyện:", chat.title);
     if (name?.trim()) {
       updateChat(chat.id, (c) => ({
         ...c,
@@ -286,11 +344,23 @@ export default function Home() {
       }));
     }
   }
-  async function copyText(text: string) {
+
+  async function copyText(id: string, text: string) {
     await navigator.clipboard.writeText(text);
+    setCopiedMsgId(id);
+    setTimeout(() => setCopiedMsgId(null), 1500);
   }
+
   return (
     <main className={dark ? "app dark" : "app light"}>
+      {sidebarOpen && (
+        <div
+          className="sidebar-backdrop"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <aside className={`sidebar ${sidebarOpen ? "show" : "hide"}`}>
         <div className="side-top">
           <div className="brand">
@@ -300,6 +370,7 @@ export default function Home() {
             <span>MyGPT</span>
           </div>
           <button
+            type="button"
             className="icon-btn mobile-close"
             aria-label="Đóng menu"
             onClick={() => setSidebarOpen(false)}
@@ -307,9 +378,11 @@ export default function Home() {
             <PanelLeftClose size={18} />
           </button>
         </div>
-        <button className="new-chat" onClick={newChat}>
+
+        <button type="button" className="new-chat" onClick={newChat}>
           <Plus size={18} /> Cuộc trò chuyện mới
         </button>
+
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
           {chats
@@ -323,10 +396,13 @@ export default function Home() {
                 }`}
               >
                 <button
+                  type="button"
                   className="chat-select"
                   onClick={() => {
                     setActiveId(chat.id);
-                    setSidebarOpen(false);
+                    if (window.innerWidth <= 768) {
+                      setSidebarOpen(false);
+                    }
                   }}
                 >
                   <MessageSquare size={16} />
@@ -334,12 +410,14 @@ export default function Home() {
                 </button>
                 <div className="chat-actions">
                   <button
+                    type="button"
                     title="Đổi tên"
                     onClick={() => renameChat(chat)}
                   >
                     <Pencil size={14} />
                   </button>
                   <button
+                    type="button"
                     title="Xóa"
                     onClick={() => deleteChat(chat.id)}
                   >
@@ -349,11 +427,10 @@ export default function Home() {
               </div>
             ))}
           {chats.length === 0 && (
-            <p className="empty-history">
-              Chưa có cuộc trò chuyện
-            </p>
+            <p className="empty-history">Chưa có cuộc trò chuyện</p>
           )}
         </div>
+
         <div className="sidebar-bottom">
           <div className="model-chip">
             <span className="status-dot" />
@@ -365,10 +442,12 @@ export default function Home() {
           </div>
         </div>
       </aside>
+
       <section className="main-panel">
         <header className="topbar">
           <div className="top-left">
             <button
+              type="button"
               className="icon-btn"
               onClick={() => setSidebarOpen(!sidebarOpen)}
               aria-label="Bật tắt thanh bên"
@@ -385,17 +464,23 @@ export default function Home() {
           </div>
           <div className="top-right">
             <button
+              type="button"
               className="icon-btn"
               onClick={() => setDark(!dark)}
               title="Đổi giao diện"
             >
               {dark ? <Sun size={18} /> : <Moon size={18} />}
             </button>
-            <button className="new-chat small-new" onClick={newChat}>
+            <button
+              type="button"
+              className="new-chat small-new"
+              onClick={newChat}
+            >
               <Plus size={16} /> Mới
             </button>
           </div>
         </header>
+
         <div className="conversation">
           {!activeChat || activeChat.messages.length === 0 ? (
             <div className="welcome">
@@ -403,9 +488,7 @@ export default function Home() {
                 <Sparkles size={25} />
               </div>
               <h1>Hôm nay mày muốn hỏi gì?</h1>
-              <p>
-                Trò chuyện với AI cá nhân được kết nối qua A6API.
-              </p>
+              <p>Trò chuyện với AI cá nhân được kết nối qua A6API.</p>
               <div className="suggestions">
                 {[
                   "Giải thích một chủ đề khó hiểu",
@@ -413,6 +496,7 @@ export default function Home() {
                   "Lên kế hoạch cho một dự án",
                 ].map((s) => (
                   <button
+                    type="button"
                     key={s}
                     onClick={() => {
                       setInput(s);
@@ -450,13 +534,9 @@ export default function Home() {
                           code({ className, children, ...props }) {
                             const isBlock = Boolean(className);
                             return isBlock ? (
-                              <CodeBlock {...props}>
-                                {children}
-                              </CodeBlock>
+                              <CodeBlock {...props}>{children}</CodeBlock>
                             ) : (
-                              <code className="inline-code">
-                                {children}
-                              </code>
+                              <code className="inline-code">{children}</code>
                             );
                           },
                         }}
@@ -467,9 +547,15 @@ export default function Home() {
                     {message.content && (
                       <div className="message-tools">
                         <button
-                          onClick={() => copyText(message.content)}
+                          type="button"
+                          onClick={() => copyText(message.id, message.content)}
                         >
-                          <Copy size={14} /> Sao chép
+                          {copiedMsgId === message.id ? (
+                            <Check size={14} />
+                          ) : (
+                            <Copy size={14} />
+                          )}{" "}
+                          {copiedMsgId === message.id ? "Đã chép" : "Sao chép"}
                         </button>
                       </div>
                     )}
@@ -492,6 +578,7 @@ export default function Home() {
             </div>
           )}
         </div>
+
         <div className="composer-area">
           <div className="composer">
             <textarea
@@ -509,6 +596,7 @@ export default function Home() {
               disabled={loading}
             />
             <button
+              type="button"
               className="send-btn"
               onClick={sendMessage}
               disabled={!input.trim() || loading}
