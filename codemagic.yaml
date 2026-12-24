@@ -1,0 +1,61 @@
+workflows:
+  capacitor-ios-unsigned:
+    name: Build Capacitor iOS Unsigned IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      xcode: latest
+      cocoapods: default
+      node: 22
+    scripts:
+      - name: Install dependencies & build web
+        script: |
+          set -e
+          cd ios-wrapper
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+          if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts.build ? 0 : 1)"; then
+            npm run build
+          fi
+      - name: Sync Capacitor iOS
+        script: |
+          set -e
+          cd ios-wrapper
+          if [ ! -d "ios" ]; then
+            npx cap add ios
+          fi
+          npx cap sync ios
+      - name: Install CocoaPods
+        script: |
+          set -e
+          cd ios-wrapper/ios/App
+          pod install
+      - name: Build unsigned iOS app & package IPA
+        script: |
+          set -e
+          cd ios-wrapper
+          xcodebuild \
+            -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO \
+            build
+
+          APP_PATH="build/Build/Products/Release-iphoneos/App.app"
+          test -d "$APP_PATH"
+          test -f "$APP_PATH/Info.plist"
+
+          rm -rf Payload GPT-6.2-Sol-unsigned.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          /usr/bin/zip -qry GPT-6.2-Sol-unsigned.ipa Payload
+    artifacts:
+      - ios-wrapper/GPT-6.2-Sol-unsigned.ipa
