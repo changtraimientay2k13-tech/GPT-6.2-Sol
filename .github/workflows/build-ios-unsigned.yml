@@ -21,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
 
       - name: Install Capacitor dependencies
         working-directory: ios-wrapper
@@ -30,11 +30,16 @@ jobs:
           npx cap add ios
           npx cap sync ios
 
+      - name: Install CocoaPods dependencies
+        working-directory: ios-wrapper/ios/App
+        run: |
+          pod install
+
       - name: Build iOS app
         working-directory: ios-wrapper
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
+            -workspace ios/App/App.xcworkspace \
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
@@ -45,9 +50,13 @@ jobs:
       - name: Package unsigned IPA
         working-directory: ios-wrapper
         run: |
+          set -e
           mkdir -p Payload
           APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" -print -quit)
-          test -n "$APP_PATH"
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: Không tìm thấy file .app"
+            exit 1
+          fi
           cp -R "$APP_PATH" Payload/
           zip -r GPT-6.2-Sol-unsigned.ipa Payload
 
