@@ -1,4 +1,3 @@
-
 @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap');
 
 * {
@@ -15,11 +14,13 @@ body {
   overflow: hidden;
   overscroll-behavior: none;
   font-family: Inter, "DM Sans", Arial, sans-serif;
+  -webkit-text-size-adjust: 100%;
 }
 
 button,
 textarea {
   font: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -43,6 +44,7 @@ button {
   height: 100dvh;
   min-height: 0;
   overflow: hidden;
+  position: relative;
   background: var(--bg);
   color: var(--text);
 }
@@ -64,10 +66,10 @@ button {
   background: var(--panel);
   display: flex;
   flex-direction: column;
-  padding: 16px 12px;
+  padding: calc(14px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom));
   border-right: 1px solid var(--line);
-  transition: margin .2s, width .2s;
-  z-index: 5;
+  transition: transform .22s ease, margin-left .22s ease;
+  z-index: 20;
 }
 
 .sidebar.hide {
@@ -78,14 +80,14 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 2px 8px 22px;
+  padding: 2px 8px 20px;
 }
 
 .brand {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 19px;
+  font-size: 18px;
   font-weight: 700;
   letter-spacing: -.5px;
 }
@@ -125,11 +127,12 @@ button {
   font-size: 12px;
   color: var(--muted);
   font-weight: 600;
-  padding: 25px 9px 9px;
+  padding: 22px 9px 8px;
 }
 
 .chat-list {
-  overflow: auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   flex: 1;
 }
 
@@ -203,7 +206,7 @@ button {
 
 .sidebar-bottom {
   border-top: 1px solid var(--line);
-  padding: 14px 6px 3px;
+  padding: 12px 6px 2px;
 }
 
 .model-chip {
@@ -239,8 +242,7 @@ button {
 
 .main-panel {
   min-width: 0;
-  width: 0;
-  flex: 1 1 0%;
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   position: relative;
@@ -248,12 +250,13 @@ button {
 }
 
 .topbar {
-  height: calc(60px + env(safe-area-inset-top));
+  min-height: calc(58px + env(safe-area-inset-top));
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: env(safe-area-inset-top) 22px 0;
+  gap: 8px;
+  padding: env(safe-area-inset-top) 18px 0;
   border-bottom: 1px solid var(--line);
 }
 
@@ -261,12 +264,16 @@ button {
 .top-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
+  min-width: 0;
 }
 
 .top-title {
   font-size: 14px;
   font-weight: 650;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .model-muted {
@@ -277,6 +284,7 @@ button {
 .icon-btn {
   width: 36px;
   height: 36px;
+  flex: none;
   display: grid;
   place-items: center;
   border: 0;
@@ -289,6 +297,7 @@ button {
   height: 34px;
   padding: 0 10px;
   font-size: 12px;
+  white-space: nowrap;
 }
 
 .conversation {
@@ -296,40 +305,41 @@ button {
   min-height: 0;
   min-width: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   display: flex;
   flex-direction: column;
   overscroll-behavior: contain;
 }
 
 .welcome {
-  width: min(720px, calc(100% - 36px));
+  width: min(720px, calc(100% - 32px));
   margin: auto;
   text-align: center;
-  padding: 35px 0;
+  padding: 28px 0;
 }
 
 .welcome-icon {
   width: 50px;
   height: 50px;
   border-radius: 16px;
-  margin: 0 auto 22px;
+  margin: 0 auto 20px;
 }
 
 .welcome h1 {
-  font-size: clamp(25px, 4vw, 34px);
-  letter-spacing: -1.2px;
+  font-size: clamp(24px, 5vw, 34px);
+  letter-spacing: -1px;
   margin: 0 0 10px;
 }
 
 .welcome p {
   font-size: 14px;
   color: var(--muted);
-  margin: 0 0 28px;
+  margin: 0 0 24px;
 }
 
 .suggestions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -358,16 +368,15 @@ button {
 
 .messages {
   width: min(790px, calc(100% - 24px));
-  max-width: min(790px, calc(100% - 24px));
   min-width: 0;
   margin: 0 auto;
-  padding: 28px 0 40px;
+  padding: 22px 0 32px;
 }
 
 .message {
   display: flex;
-  gap: 15px;
-  margin: 0 0 30px;
+  gap: 14px;
+  margin: 0 0 26px;
   min-width: 0;
 }
 
@@ -396,12 +405,12 @@ button {
 .message-author {
   font-size: 13px;
   font-weight: 650;
-  margin: 5px 0 9px;
+  margin: 4px 0 8px;
 }
 
 .markdown {
-  font-size: 14px;
-  line-height: 1.75;
+  font-size: 14.5px;
+  line-height: 1.7;
   overflow-wrap: anywhere;
 }
 
@@ -415,14 +424,14 @@ button {
 
 .markdown ul,
 .markdown ol {
-  padding-left: 23px;
+  padding-left: 20px;
 }
 
 .markdown h1,
 .markdown h2,
 .markdown h3 {
   line-height: 1.3;
-  margin: 20px 0 10px;
+  margin: 18px 0 10px;
 }
 
 .markdown blockquote {
@@ -436,7 +445,7 @@ button {
   background: var(--surface2);
   padding: 2px 5px;
   border-radius: 5px;
-  font-size: .9em;
+  font-size: .88em;
 }
 
 .code-wrap {
@@ -444,6 +453,7 @@ button {
   border: 1px solid #383838;
   border-radius: 10px;
   overflow: hidden;
+  max-width: 100%;
   margin: 12px 0;
   color: #eee;
 }
@@ -452,7 +462,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 5px 10px;
+  padding: 6px 10px;
   background: #242424;
   color: #aaa;
   font-size: 11px;
@@ -467,29 +477,33 @@ button {
 
 .code-wrap pre {
   margin: 0;
-  padding: 14px;
-  overflow: auto;
-  font-size: 12px;
-  line-height: 1.6;
+  padding: 12px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  font-size: 12.5px;
+  line-height: 1.55;
 }
 
 .markdown table {
   border-collapse: collapse;
   display: block;
-  overflow: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .markdown th,
 .markdown td {
   border: 1px solid var(--line);
   padding: 7px 10px;
+  white-space: nowrap;
 }
 
 .message-tools {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   margin-top: 10px;
-  opacity: .7;
+  opacity: .8;
 }
 
 .message-tools button {
@@ -499,8 +513,8 @@ button {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 11px;
-  padding: 5px 0;
+  font-size: 12px;
+  padding: 6px 4px;
 }
 
 .message-tools button:hover {
@@ -511,7 +525,7 @@ button {
   display: flex;
   align-items: center;
   gap: 14px;
-  margin: 10px 0 25px;
+  margin: 10px 0 22px;
 }
 
 .typing > div:last-child {
@@ -548,20 +562,19 @@ button {
 
 .composer-area {
   width: min(790px, calc(100% - 24px));
-  max-width: min(790px, calc(100% - 24px));
   flex-shrink: 0;
   margin: 0 auto;
-  padding: 12px 0 calc(17px + env(safe-area-inset-bottom));
+  padding: 10px 0 calc(14px + env(safe-area-inset-bottom));
 }
 
 .composer {
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 17px;
-  padding: 11px 12px 11px 17px;
+  padding: 10px 10px 10px 15px;
   box-shadow: 0 5px 22px #00000012;
 }
 
@@ -572,16 +585,16 @@ button {
 .composer textarea {
   flex: 1;
   min-width: 0;
-  max-height: 180px;
-  resize: vertical;
+  max-height: 160px;
   min-height: 28px;
+  resize: none;
   border: 0;
   outline: 0;
   background: transparent;
   color: var(--text);
-  font-size: 14px;
-  line-height: 1.5;
-  padding: 4px 0;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 3px 0;
 }
 
 .composer textarea::placeholder {
@@ -589,8 +602,8 @@ button {
 }
 
 .send-btn {
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: none;
   display: grid;
   place-items: center;
@@ -608,38 +621,52 @@ button {
 .disclaimer {
   text-align: center;
   color: var(--muted);
-  font-size: 10px;
-  margin: 9px 0 0;
+  font-size: 11px;
+  margin: 8px 0 0;
 }
 
 .mobile-close {
   display: none;
 }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
   .sidebar {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: min(300px, 85vw);
-    flex-basis: min(300px, 85vw);
-    box-shadow: 12px 0 40px #0005;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: min(300px, 84vw);
+    flex-basis: auto;
+    margin-left: 0;
+    transform: translateX(0);
+    box-shadow: 12px 0 40px #00000066;
   }
 
   .sidebar.hide {
-    margin-left: min(-300px, -85vw);
+    margin-left: 0;
+    transform: translateX(-100%);
+    pointer-events: none;
   }
 
   .mobile-close {
     display: grid;
   }
 
+  .chat-actions {
+    display: flex;
+  }
+
   .topbar {
-    height: calc(54px + env(safe-area-inset-top));
+    min-height: calc(54px + env(safe-area-inset-top));
     padding: env(safe-area-inset-top) 12px 0;
   }
 
   .top-title {
     font-size: 13px;
+  }
+
+  .model-muted {
+    display: none;
   }
 
   .suggestions {
@@ -653,17 +680,17 @@ button {
   }
 
   .welcome {
-    padding: 25px 0;
+    padding: 20px 0;
   }
 
   .messages {
-    width: calc(100% - 24px);
-    max-width: 100%;
-    padding-top: 20px;
+    width: calc(100% - 20px);
+    padding-top: 16px;
   }
 
   .message {
     gap: 10px;
+    margin-bottom: 22px;
   }
 
   .avatar {
@@ -672,13 +699,12 @@ button {
   }
 
   .composer-area {
-    width: calc(100% - 24px);
-    max-width: 100%;
-    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+    width: calc(100% - 20px);
+    padding: 8px 0 calc(10px + env(safe-area-inset-bottom));
   }
 
-  .message-body {
-    min-width: 0;
-    overflow-wrap: anywhere;
+  .composer {
+    border-radius: 15px;
+    padding: 8px 8px 8px 14px;
   }
 }
