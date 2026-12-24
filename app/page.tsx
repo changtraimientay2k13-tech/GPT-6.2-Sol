@@ -17,12 +17,26 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Sparkles,
+  Paperclip,
+  X,
+  FileText,
 } from "lucide-react";
+
+type Attachment = {
+  id: string;
+  name: string;
+  mimeType: string;
+  size: number;
+  kind: "image" | "text" | "file";
+  dataUrl?: string;
+  textContent?: string;
+};
 
 type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  attachments?: Attachment[];
   createdAt: number;
 };
 
@@ -35,8 +49,41 @@ type Chat = {
 
 const STORAGE_KEY = "mygpt-a6api-chats-v1";
 const TITLE_LIMIT = 30;
+const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
+
+const TEXT_EXTS = [
+  ".txt", ".md", ".json", ".csv", ".tsv", ".xml", ".yaml", ".yml",
+  ".js", ".jsx", ".ts", ".tsx", ".css", ".scss", ".html", ".py",
+  ".java", ".c", ".cpp", ".h", ".go", ".rs", ".sh", ".sql", ".log",
+];
+
 const makeId = () =>
   `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+function isTextFile(file: File) {
+  if (file.type.startsWith("text/")) return true;
+  if (["application/json", "application/xml"].includes(file.type)) return true;
+  const lower = file.name.toLowerCase();
+  return TEXT_EXTS.some((ext) => lower.endsWith(ext));
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function readFileAsText(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = reject;
+    reader.readAsText(file);
+  });
+}
 
 function CodeBlock({ children, ...props }: React.HTMLAttributes<HTMLElement>) {
   const [copied, setCopied] = useState(false);
@@ -68,6 +115,7 @@ export default function Home() {
   const [chats, setChats] = useState<Chat[]>([]);
   const [activeId, setActiveId] = useState("");
   const [input, setInput] = useState("");
+  const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(false);
   const [dark, setDark] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
@@ -76,6 +124,7 @@ export default function Home() {
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     try {
@@ -104,9 +153,25 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (ready) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(chats));
-    }
+    if (!ready) return;
+    try {
+      // Tránh tràn quota localStorage vì base64 ảnh khá nặng
+      const slimChats = chats.map((c) => ({
+        ...c,
+        messages: c.messages.map((m) => ({
+          ...m,
+          attachments: m.attachments?.map((a) =>
+            a.kind === "image"
+              ? { ...a, dataUrl: undefined }
+              : {
+                  ...a,
+                  textContent: a.textContent?.slice(0, 2000),
+                }
+          ),
+        })),
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(slimChats));
+    } catch {}
   }, [chats, ready]);
 
   useEffect(() => {
@@ -135,6 +200,54 @@ export default function Home() {
     resizeTextarea();
   }, [input]);
 
+  async function handleFilesSelected(e: React.ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(e.target.files || []);
+    e.target.value = "";
+    if (!files.length) return;
+
+    const next: Attachment[] = [];
+    for (const file of files) {
+      if (file.size > MAX_FILE_SIZE) {
+        window.alert(`File "${file.name}" vượt quá 4MB.`);
+        continue;
+      }
+      if (file.type.startsWith("image/")) {
+        const dataUrl = await readFileAsDataUrl(file);
+        next.push({
+          id: makeId(),
+          name: file.name,
+          mimeType: file.type,
+          size: file.size,
+          kind: "image",
+          dataUrl,
+        });
+      } else if (isTextFile(file)) {
+        const textContent = await readFileAsText(file);
+        next.push({
+          id: makeId(),
+          name: file.name,
+          mimeType: file.type || "text/plain",
+          size: file.size,
+          kind: "text",
+          textContent: textContent.slice(0, 30000),
+        });
+      } else {
+        next.push({
+          id: makeId(),
+          name: file.name,
+          mimeType: file.type || "application/octet-stream",
+          size: file.size,
+          kind: "file",
+        });
+      }
+    }
+    setAttachments((prev) => [...prev, ...next].slice(0, 5));
+  }
+
+  function removeAttachment(id: string) {
+    setAttachments((prev) => prev.filter((a) => a.id !== id));
+  }
+
   function newChat() {
     const chat: Chat = {
       id: makeId(),
@@ -145,6 +258,7 @@ export default function Home() {
     setChats((prev) => [chat, ...prev]);
     setActiveId(chat.id);
     setInput("");
+    setAttachments([]);
     if (window.innerWidth <= 768) {
       setSidebarOpen(false);
     }
@@ -155,9 +269,50 @@ export default function Home() {
     setChats((prev) => prev.map((c) => (c.id === id ? updater(c) : c)));
   }
 
+  function buildApiMessages(msgs: Message[]) {
+    return msgs.slice(-20).map((m) => {
+      const imgs = (m.attachments || []).filter(
+        (a) => a.kind === "image" && a.dataUrl
+      );
+      const texts = (m.attachments || []).filter(
+        (a) => a.kind === "text" && a.textContent
+      );
+      const others = (m.attachments || []).filter((a) => a.kind === "file");
+
+      const fileBlocks = [
+        ...texts.map(
+          (t) =>
+            `\n\n[File: ${t.name}]\n\`\`\`\n${t.textContent}\n\`\`\``
+        ),
+        ...others.map(
+          (o) => `\n\n[File đính kèm: ${o.name} (${o.mimeType})]`
+        ),
+      ].join("");
+
+      const promptText = (m.content + fileBlocks).trim();
+
+      if (m.role === "user" && imgs.length > 0) {
+        const content: Array<
+          | { type: "text"; text: string }
+          | { type: "image_url"; image_url: { url: string } }
+        > = [];
+        if (promptText) content.push({ type: "text", text: promptText });
+        for (const img of imgs) {
+          content.push({
+            type: "image_url",
+            image_url: { url: img.dataUrl! },
+          });
+        }
+        return { role: m.role, content };
+      }
+
+      return { role: m.role, content: promptText || "[Đính kèm]" };
+    });
+  }
+
   async function sendMessage() {
     const text = input.trim();
-    if (!text || loading) return;
+    if ((!text && attachments.length === 0) || loading) return;
 
     let chat = activeChat;
     if (!chat) {
@@ -171,21 +326,27 @@ export default function Home() {
       setActiveId(chat.id);
     }
 
+    const currentAttachments = [...attachments];
+    const fallbackTitle =
+      text || currentAttachments[0]?.name || "Cuộc trò chuyện mới";
+
     const userMessage: Message = {
       id: makeId(),
       role: "user",
       content: text,
+      attachments: currentAttachments.length ? currentAttachments : undefined,
       createdAt: Date.now(),
     };
+
     const assistantId = makeId();
     const chatId = chat.id;
     const priorMessages = chat.messages;
     const nextMessages = [...priorMessages, userMessage];
     const title =
       priorMessages.length === 0
-        ? text.length > TITLE_LIMIT
-          ? text.slice(0, TITLE_LIMIT) + "…"
-          : text
+        ? fallbackTitle.length > TITLE_LIMIT
+          ? fallbackTitle.slice(0, TITLE_LIMIT) + "…"
+          : fallbackTitle
         : chat.title;
 
     const assistantPlaceholder: Message = {
@@ -214,6 +375,7 @@ export default function Home() {
     });
 
     setInput("");
+    setAttachments([]);
     if (inputRef.current) inputRef.current.style.height = "auto";
     setLoading(true);
 
@@ -222,9 +384,7 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          messages: nextMessages
-            .slice(-20)
-            .map(({ role, content }) => ({ role, content })),
+          messages: buildApiMessages(nextMessages),
         }),
       });
 
@@ -527,22 +687,47 @@ export default function Home() {
                     <div className="message-author">
                       {message.role === "assistant" ? "MyGPT" : "Bạn"}
                     </div>
-                    <div className="markdown">
-                      <ReactMarkdown
-                        remarkPlugins={[remarkGfm]}
-                        components={{
-                          code({ className, children, ...props }) {
-                            const isBlock = Boolean(className);
-                            return isBlock ? (
-                              <CodeBlock {...props}>{children}</CodeBlock>
+                    <div className="bubble">
+                      {message.attachments && message.attachments.length > 0 && (
+                        <div className="msg-attachments">
+                          {message.attachments.map((att) =>
+                            att.kind === "image" && att.dataUrl ? (
+                              <img
+                                key={att.id}
+                                src={att.dataUrl}
+                                alt={att.name}
+                                className="msg-img"
+                              />
                             ) : (
-                              <code className="inline-code">{children}</code>
-                            );
-                          },
-                        }}
-                      >
-                        {message.content}
-                      </ReactMarkdown>
+                              <div key={att.id} className="file-chip">
+                                <FileText size={14} />
+                                <span>{att.name}</span>
+                              </div>
+                            )
+                          )}
+                        </div>
+                      )}
+                      {message.content && (
+                        <div className="markdown">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm]}
+                            components={{
+                              code({ className, children, ...props }) {
+                                const isBlock = Boolean(className);
+                                return isBlock ? (
+                                  <CodeBlock {...props}>{children}</CodeBlock>
+                                ) : (
+                                  <code className="inline-code">
+                                    {children}
+                                  </code>
+                                );
+                              },
+                            }}
+                          >
+                            {message.content}
+                          </ReactMarkdown>
+                        </div>
+                      )}
                     </div>
                     {message.content && (
                       <div className="message-tools">
@@ -580,7 +765,47 @@ export default function Home() {
         </div>
 
         <div className="composer-area">
+          {attachments.length > 0 && (
+            <div className="draft-attachments">
+              {attachments.map((att) => (
+                <div key={att.id} className="draft-chip">
+                  {att.kind === "image" && att.dataUrl ? (
+                    <img src={att.dataUrl} alt={att.name} />
+                  ) : (
+                    <FileText size={14} />
+                  )}
+                  <span>{att.name}</span>
+                  <button
+                    type="button"
+                    aria-label="Xóa tệp"
+                    onClick={() => removeAttachment(att.id)}
+                  >
+                    <X size={13} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="composer">
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*,.txt,.md,.json,.csv,.tsv,.xml,.yaml,.yml,.js,.jsx,.ts,.tsx,.css,.scss,.html,.py,.java,.c,.cpp,.h,.go,.rs,.sh,.sql,.log"
+              onChange={handleFilesSelected}
+              style={{ display: "none" }}
+            />
+            <button
+              type="button"
+              className="attach-btn"
+              onClick={() => fileInputRef.current?.click()}
+              disabled={loading}
+              aria-label="Đính kèm ảnh hoặc tệp"
+              title="Đính kèm ảnh / file"
+            >
+              <Paperclip size={18} />
+            </button>
             <textarea
               ref={inputRef}
               value={input}
@@ -599,7 +824,7 @@ export default function Home() {
               type="button"
               className="send-btn"
               onClick={sendMessage}
-              disabled={!input.trim() || loading}
+              disabled={(!input.trim() && attachments.length === 0) || loading}
               aria-label="Gửi tin nhắn"
             >
               <Send size={18} />
