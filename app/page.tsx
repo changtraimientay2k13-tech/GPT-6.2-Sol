@@ -575,8 +575,8 @@ export default function Home() {
           <Plus size={18} /> Cuộc trò chuyện mới
         </button>
 
-        <Link className="video-studio-link" href="/portal"><User size={17} /> Tài khoản / Đăng nhập</Link>
-        <Link className="video-studio-link" href="/video-studio"><Sparkles size={17} /> Video AI Studio</Link>
+        <Link className="video-studio-link" href="/portal/"><User size={17} /> Tài khoản / Đăng nhập</Link>
+        <Link className="video-studio-link" href="/video-studio/"><Sparkles size={17} /> Video AI Studio</Link>
 
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
