@@ -21,6 +21,7 @@ import {
   Paperclip,
   X,
   FileText,
+  MoreHorizontal,
 } from "lucide-react";
 
 type Attachment = {
@@ -143,6 +144,7 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [topMenuOpen, setTopMenuOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -575,10 +577,6 @@ export default function Home() {
           <Plus size={18} /> Mới
         </button>
 
-        <Link className="video-studio-link" href="/portal/" aria-label="Vào Video AI Studio sau khi đăng nhập">
-          <Sparkles size={17} /> Video AI Studio
-        </Link>
-
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
           {chats
@@ -674,6 +672,24 @@ export default function Home() {
             >
               <Plus size={16} /> Mới
             </button>
+            <div className="top-menu-wrap">
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Mở menu"
+                aria-expanded={topMenuOpen}
+                onClick={() => setTopMenuOpen((open) => !open)}
+              >
+                <MoreHorizontal size={21} />
+              </button>
+              {topMenuOpen && (
+                <div className="top-menu">
+                  <Link href="/portal/" onClick={() => setTopMenuOpen(false)}>
+                    <Sparkles size={17} /> Video AI Studio
+                  </Link>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
