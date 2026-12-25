@@ -26,3 +26,11 @@ This workflow intentionally builds an **unsigned** IPA. It does not store or use
 - Never commit `.env.local`, API keys, `.p12` files, certificate passwords, or `.mobileprovision` files.
 - Configure A6API credentials only as environment variables on the web hosting provider.
 - A mobile wrapper loads the deployed website, so the website must remain online and the app needs internet access.
+
+
+## Video AI Studio (beta)
+- Open `/video-studio` or use the Video AI Studio item in the chat sidebar.
+- Video routes are isolated under `/api/video/*`; the existing `/api/chat` route is unchanged.
+- The beta adapter expects an OpenAI-style video API at `POST /v1/videos` and `GET /v1/videos/{id}`, plus `GET /v1/models`. Confirm these paths and multipart fields with the A6API provider before enabling production use.
+- Set `A6API_VIDEO_PRICING_JSON` on the hosting provider to a JSON object mapping exact video model IDs to verified USD-per-request prices. The UI blocks generation when a model has no configured price. Do not use estimated prices.
+- API credentials remain server-side in `A6API_API_KEY`; never put them in browser code.
