@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
 import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck } from "lucide-react";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
 type Theme = "light" | "dark" | "system";
