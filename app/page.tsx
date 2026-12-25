@@ -575,9 +575,6 @@ export default function Home() {
           <Plus size={18} /> Mới
         </button>
 
-        <Link className="video-studio-link" href="/portal/" aria-label="Tài khoản và đăng nhập">
-          <User size={17} /> Tài khoản / Đăng nhập
-        </Link>
         <Link className="video-studio-link" href="/portal/" aria-label="Vào Video AI Studio sau khi đăng nhập">
           <Sparkles size={17} /> Video AI Studio
         </Link>
