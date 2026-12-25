@@ -49,6 +49,7 @@ type Chat = {
 
 const STORAGE_KEY = "mygpt-a6api-chats-v1";
 const TITLE_LIMIT = 30;
+const API_BASE_URL = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\\/+$/, "");
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
 
 const TEXT_EXTS = [
@@ -410,7 +411,7 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch(`${API_BASE_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
