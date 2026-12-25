@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - feature/video-ai-studio
     paths:
       - "app/**"
       - "ios-wrapper/**"
@@ -41,8 +42,24 @@ jobs:
             npm install
           fi
 
-      - name: Build Next.js application
-        run: npm run build
+      - name: Export app UI for bundled iOS app
+        run: |
+          set -e
+          test -d app/api
+          rm -rf /tmp/gpt62sol-api
+          mv app/api /tmp/gpt62sol-api
+          restore_api() {
+            if [ -d /tmp/gpt62sol-api ]; then
+              mkdir -p app
+              mv /tmp/gpt62sol-api app/api
+            fi
+          }
+          trap restore_api EXIT
+          CAPACITOR_BUILD=1 NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-git-feature-video-ai-studio-gpt-62-sol.vercel.app npm run build
+          restore_api
+          trap - EXIT
+          test -f out/index.html
+          test -f out/video-studio.html || test -f out/video-studio/index.html
 
       - name: Setup iOS wrapper dependencies
         working-directory: ios-wrapper

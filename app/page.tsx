@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -49,6 +50,7 @@ type Chat = {
 
 const STORAGE_KEY = "mygpt-a6api-chats-v1";
 const TITLE_LIMIT = 30;
+const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL || "";
 const MAX_FILE_SIZE = 4 * 1024 * 1024; // 4MB
 
 const TEXT_EXTS = [
@@ -410,7 +412,7 @@ export default function Home() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/chat", {
+      const response = await fetch(`${API_BASE_URL}/api/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -572,6 +574,8 @@ export default function Home() {
         <button type="button" className="new-chat" onClick={newChat}>
           <Plus size={18} /> Cuộc trò chuyện mới
         </button>
+
+        <Link className="video-studio-link" href="/video-studio"><Sparkles size={17} /> Video AI Studio</Link>
 
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
