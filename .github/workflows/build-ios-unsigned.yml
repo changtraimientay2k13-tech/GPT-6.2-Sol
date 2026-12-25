@@ -7,6 +7,7 @@ on:
     branches:
       - main
       - feature/video-ai-studio
+      - feature/member-portal-wallet
     paths:
       - "app/**"
       - "ios-wrapper/**"
@@ -55,7 +56,7 @@ jobs:
             fi
           }
           trap restore_api EXIT
-          CAPACITOR_BUILD=1 NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-git-feature-video-ai-studio-gpt-62-sol.vercel.app npm run build
+          CAPACITOR_BUILD=1 NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app npm run build
           restore_api
           trap - EXIT
           test -f out/index.html
