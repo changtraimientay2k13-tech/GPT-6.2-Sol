@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -574,7 +575,7 @@ export default function Home() {
           <Plus size={18} /> Cuộc trò chuyện mới
         </button>
 
-        <a className="video-studio-link" href="/video-studio"><Sparkles size={17} /> Video AI Studio</a>
+        <Link className="video-studio-link" href="/video-studio"><Sparkles size={17} /> Video AI Studio</Link>
 
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
