@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck } from "lucide-react";
+import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -12,7 +12,8 @@ const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",curr
 export default function MemberPortal() {
   const [theme,setTheme]=useState<Theme>("system");
   const [dark,setDark]=useState(false);
-  const [tab,setTab]=useState("overview");
+  const [tab,setTab]=useState("studio");
+  const [drawerOpen,setDrawerOpen]=useState(false);
   const [auth,setAuth]=useState<"login"|"register">("login");
   const [session,setSession]=useState<Session|null>(null);
   const [email,setEmail]=useState("");
@@ -24,7 +25,7 @@ export default function MemberPortal() {
   const [resetMode,setResetMode]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const logged=!!session?.user;
-  const nav=[["overview","Tổng quan",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset]] as const;
+  const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt giao diện",Settings]] as const;
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
 
@@ -88,16 +89,16 @@ export default function MemberPortal() {
       .sol-portal.dark{--bg:#101817;--card:#182321;--text:#e8f0ed;--muted:#9aaba5;--line:#2b3a36;--soft:#203a33}
       .sol-wrap{max-width:1120px;margin:auto;padding:24px 22px 60px}.sol-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
       .sol-logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px}.sol-mark{width:40px;height:40px;border-radius:13px;background:#10a37f;color:white;display:grid;place-items:center}
-      .sol-layout{display:grid;grid-template-columns:235px minmax(0,1fr);gap:22px}.sol-side{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;height:max-content;position:sticky;top:14px}
+      .sol-layout{display:block;min-width:0}.sol-side{position:fixed;z-index:80;left:0;top:0;bottom:0;width:min(310px,86vw);overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top)) 13px calc(18px + env(safe-area-inset-bottom));transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 40px #0002}.sol-side.open{transform:translateX(0)}.sol-backdrop{position:fixed;inset:0;background:#0008;z-index:70;border:0}.sol-menu{width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);display:grid;place-items:center}.sol-nav-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 18px;font-weight:800}.sol-nav-close{border:0;background:transparent;color:var(--text);padding:8px}
       .sol-nav{width:100%;display:flex;align-items:center;gap:11px;padding:12px;border:0;border-radius:10px;background:transparent;color:var(--text);text-align:left;font-weight:600;margin:2px 0}.sol-nav.active{background:var(--soft);color:#0d9474}
       .sol-cardgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.sol-stat{padding:18px;background:var(--card);border:1px solid var(--line);border-radius:16px}.sol-stat small{color:var(--muted)}.sol-stat strong{display:block;font-size:23px;margin:9px 0 3px}
       .sol-input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);outline:none;margin:8px 0 14px}.sol-input:focus{border-color:#10a37f}
       .sol-muted{color:var(--muted)}.sol-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.sol-theme{display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px}.sol-theme button{border:0;background:transparent;color:var(--muted);padding:8px;border-radius:8px}.sol-theme button.selected{background:var(--soft);color:#0d9474}
       .sol-auth{max-width:440px;margin:5vh auto;padding:28px;background:var(--card);border:1px solid var(--line);border-radius:20px}.sol-action{border:1px solid var(--line);background:var(--card);color:var(--text);padding:11px 14px;border-radius:10px;font-weight:650}
-      @media(max-width:760px){.sol-wrap{padding:16px 14px 40px}.sol-layout{grid-template-columns:1fr}.sol-side{position:static;display:flex;overflow-x:auto;gap:4px;padding:7px}.sol-nav{white-space:nowrap;width:auto;font-size:12px;padding:10px}.sol-cardgrid{grid-template-columns:1fr}.sol-head{align-items:flex-start;flex-wrap:wrap}.sol-head-right{width:100%;justify-content:space-between}.sol-stat strong{font-size:21px}}
+      @media(max-width:760px){.sol-wrap{padding:14px 12px calc(30px + env(safe-area-inset-bottom))}.sol-cardgrid{grid-template-columns:1fr}.sol-head{align-items:center;flex-wrap:nowrap}.sol-head-right{width:auto;justify-content:flex-end}.sol-stat strong{font-size:21px}}
     `}</style>
     <div className="sol-wrap">
-      <header className="sol-head"><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div>
+      <header className="sol-head"><div className="sol-row" style={{gap:10}}><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={21}/></button><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div></div>
         <div className="sol-row sol-head-right"><div className="sol-theme" aria-label="Chế độ giao diện">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)} title={label}><I size={17}/><span style={{fontSize:11,marginLeft:4}}>{label}</span></button>)}</div>{logged&&<button className="sol-action" onClick={logout}><LogOut size={15} style={{verticalAlign:"middle",marginRight:6}}/>Đăng xuất</button>}</div>
       </header>
       {!logged?<section className="sol-auth"><div style={{textAlign:"center",marginBottom:22}}><div className="sol-mark" style={{margin:"0 auto 12px"}}><ShieldCheck/></div><h1 style={{fontSize:25,margin:"0 0 7px"}}>{resetMode?"Đặt lại mật khẩu":auth==="login"?"Chào mừng trở lại":"Tạo tài khoản Sol"}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>Đăng nhập để quản lý key và số dư của bạn</p></div>
@@ -109,8 +110,10 @@ export default function MemberPortal() {
         <div className="sol-row" style={{marginTop:14}}>{resetMode?<button style={{border:0,background:"none",color:"#0d9474"}} onClick={()=>{setResetMode(false);setNotice("");}}>Quay lại đăng nhập</button>:<button style={{border:0,background:"none",color:"#0d9474"}} onClick={()=>{setResetMode(true);setNotice("");}}>Quên mật khẩu?</button>}<span className="sol-muted" style={{fontSize:11}}>Kết nối bảo mật</span></div>
         {notice&&<p className="sol-muted" style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere"}}>{notice}</p>}
       </section>:
-      <div className="sol-layout"><aside className="sol-side">{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>setTab(id)}><I size={18}/>{label}</button>)}</aside>
+      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setTab(id);setDrawerOpen(false);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
       <section style={{minWidth:0}}><div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>
+      {tab==="studio"&&<section style={{...panel,padding:0,overflow:"hidden",minHeight:"78dvh"}}><iframe title="Video AI Studio" src="/video-studio?embed=1" style={{display:"block",width:"100%",height:"min(900px, 82dvh)",minHeight:650,border:0,background:"#101114"}}/></section>}
+      {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt giao diện</h3><p className="sol-muted">Chọn chế độ hiển thị cho ứng dụng.</p><div className="sol-theme">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)}><I size={17}/><span style={{fontSize:12,marginLeft:5}}>{label}</span></button>)}</div></div>}
       {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>0 ₫</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>0</strong><small>Chưa có giao dịch</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
       {tab==="wallet"&&<div style={panel}><h3 style={{marginTop:0}}>Ví của tôi</h3><div style={{fontSize:30,fontWeight:800,margin:"10px 0"}}>{money(0)}</div><p className="sol-muted">Ví sẽ hiển thị số dư thật sau khi hoàn tất cấu hình cơ sở dữ liệu và thanh toán.</p></div>}
@@ -118,7 +121,7 @@ export default function MemberPortal() {
       {tab==="history"&&<div style={panel}><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><p className="sol-muted">Chưa có giao dịch nào.</p></div>}
       {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ hỗ trợ</h3><p className="sol-muted">Kênh hỗ trợ sẽ được cấu hình sau.</p></div>}
       {notice&&<p className="sol-muted" style={{fontSize:12,marginTop:14}}>{notice}</p>}
-      <p className="sol-muted" style={{fontSize:11,marginTop:20}}>© GPT-6.2 Sol · Ví, token và key sẽ kết nối dữ liệu thật ở bước tiếp theo.</p>
+      <p className="sol-muted" style={{fontSize:11,marginTop:20}}>© GPT-6.2 Sol · Quản lý tài khoản và dịch vụ AI.</p>
       </section></div>}
     </div>
   </main>;
