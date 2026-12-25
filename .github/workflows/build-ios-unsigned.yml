@@ -44,21 +44,37 @@ jobs:
           fi
 
       - name: Export app UI for bundled iOS app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
         run: |
           set -e
+
+          # Check Supabase configuration without exposing values.
+          test -n "$NEXT_PUBLIC_SUPABASE_URL"
+          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
+          echo "Supabase build configuration: present"
+
           test -d app/api
           rm -rf /tmp/gpt62sol-api
           mv app/api /tmp/gpt62sol-api
+
           restore_api() {
             if [ -d /tmp/gpt62sol-api ]; then
               mkdir -p app
               mv /tmp/gpt62sol-api app/api
             fi
           }
+
           trap restore_api EXIT
-          CAPACITOR_BUILD=1 NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app npm run build
+
+          CAPACITOR_BUILD=1 \
+          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app \
+          npm run build
+
           restore_api
           trap - EXIT
+
           test -f out/index.html
           test -f out/video-studio.html || test -f out/video-studio/index.html
 
