@@ -572,11 +572,15 @@ export default function Home() {
         </div>
 
         <button type="button" className="new-chat" onClick={newChat}>
-          <Plus size={18} /> Cuộc trò chuyện mới
+          <Plus size={18} /> Mới
         </button>
 
-        <Link className="video-studio-link" href="/portal/"><User size={17} /> Tài khoản / Đăng nhập</Link>
-        <Link className="video-studio-link" href="/video-studio/"><Sparkles size={17} /> Video AI Studio</Link>
+        <Link className="video-studio-link" href="/portal/" aria-label="Tài khoản và đăng nhập">
+          <User size={17} /> Tài khoản / Đăng nhập
+        </Link>
+        <Link className="video-studio-link" href="/portal/" aria-label="Vào Video AI Studio sau khi đăng nhập">
+          <Sparkles size={17} /> Video AI Studio
+        </Link>
 
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
