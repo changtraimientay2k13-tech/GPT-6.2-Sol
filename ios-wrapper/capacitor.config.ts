@@ -1,4 +1,3 @@
-
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
@@ -6,7 +5,8 @@ const config: CapacitorConfig = {
   appName: 'GPT-6.2 Sol',
   webDir: 'www',
   server: {
-    url: 'https://gpt-6-2-sol-eight.vercel.app',
+    // Point the iOS shell at the Video AI Studio branch deployment, not the old production site.
+    url: 'https://gpt-6-2-sol-git-feature-video-ai-studio-gpt-62-sol.vercel.app',
     cleartext: false
   }
 };
