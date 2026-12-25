@@ -845,8 +845,13 @@ button {
 .studio-page.embedded .studio-content{margin:16px auto 24px}
 
 
-/* Topbar overflow menu */
-.top-menu-wrap{position:relative;flex:none}
-.top-menu{position:absolute;top:calc(100% + 7px);right:0;z-index:80;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.22)}
+/* Topbar overflow menu: keep the Studio entry visible on narrow mobile screens. */
+.topbar{position:relative;z-index:30;overflow:visible}
+.top-right{flex:0 0 auto;flex-shrink:0;position:relative;z-index:31}
+.top-menu-wrap{position:relative;display:flex;flex:0 0 36px;align-items:center;justify-content:center;z-index:32}
+.top-menu-wrap>.icon-btn{display:grid!important;visibility:visible!important;opacity:1!important;width:36px;min-width:36px;height:36px;flex:0 0 36px;color:var(--text);-webkit-tap-highlight-color:transparent}
+.top-menu-wrap>.icon-btn svg{display:block;width:23px;height:23px}
+.top-menu{position:absolute;top:calc(100% + 7px);right:0;z-index:90;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 12px 32px rgba(0,0,0,.22)}
 .top-menu a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:8px;color:var(--text);font-size:13px;text-decoration:none;white-space:nowrap}
 .top-menu a:hover,.top-menu a:active{background:var(--surface2)}
+@media(max-width:768px){.topbar{padding-right:10px}.top-right{gap:6px}.top-menu-wrap{display:flex!important;visibility:visible!important}}
