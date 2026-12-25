@@ -1,0 +1,29 @@
+"use client";
+
+import { useState } from "react";
+import { ArrowLeft, KeyRound, Users, Wallet, Coins, ChartNoAxesCombined, Settings, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+
+export default function SolAdmin() {
+ const [section,setSection]=useState("dashboard");
+ const [amount,setAmount]=useState("100000");
+ const [keyCount,setKeyCount]=useState("10");
+ const [notice,setNotice]=useState("");
+ const items=[["dashboard","Tổng quan",ChartNoAxesCombined],["customers","Khách hàng",Users],["keys","Quản lý key",KeyRound],["wallet","Ví & số dư",Wallet],["pricing","Giá & lợi nhuận",Coins],["settings","Cấu hình",Settings]] as const;
+ const card:React.CSSProperties={background:"#fff",border:"1px solid #e5eaf0",borderRadius:16,padding:18};
+ const btn:React.CSSProperties={background:"#10a37f",color:"#fff",border:0,borderRadius:10,padding:"11px 15px",fontWeight:700};
+ return <main style={{height:"100dvh",overflowY:"auto",background:"#f4f7f6",color:"#17212b",fontFamily:"Inter,Arial,sans-serif",padding:22}}>
+  <div style={{maxWidth:1120,margin:"auto"}}><header style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:26}}><div><div style={{fontWeight:800,fontSize:20,display:"flex",alignItems:"center",gap:9}}><ShieldCheck color="#10a37f"/>Sol Admin</div><small style={{color:"#718096"}}>Bảng điều khiển quản trị · Bản giao diện thử nghiệm</small></div><Link href="/portal" style={{color:"#0d9474",textDecoration:"none"}}><ArrowLeft size={16} style={{verticalAlign:"middle"}}/> Cổng thành viên</Link></header>
+  <div style={{display:"grid",gridTemplateColumns:"210px minmax(0,1fr)",gap:18}}><aside style={{...card,padding:9,height:"max-content"}}>{items.map(([id,label,I])=><button key={id} onClick={()=>setSection(id)} style={{display:"flex",alignItems:"center",gap:10,width:"100%",padding:12,border:0,borderRadius:9,background:section===id?"#eaf7f2":"transparent",color:section===id?"#0d9474":"#344054",fontWeight:650,textAlign:"left"}}><I size={17}/>{label}</button>)}</aside>
+  <section style={{minWidth:0}}><div style={{marginBottom:16}}><h1 style={{margin:"0 0 4px",fontSize:25}}>{items.find(x=>x[0]===section)?.[1]}</h1><small style={{color:"#718096"}}>Quản lý hoạt động và tài khoản khách hàng</small></div>
+  {section==="dashboard"&&<><div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:12}}>{[["Khách hàng","0"],["Số dư ví khách","0 ₫"],["Doanh thu","0 ₫"],["Chi phí A6API","0 ₫"],["Key đã bán","0"],["Key còn trống","0"]].map(([a,b])=><div key={a} style={card}><small style={{color:"#718096"}}>{a}</small><h2 style={{margin:"9px 0 0"}}>{b}</h2></div>)}</div><div style={{...card,marginTop:14}}><b>Trạng thái hệ thống</b><p style={{color:"#718096",fontSize:13}}>Chưa kết nối cơ sở dữ liệu. Các chỉ số sẽ hiển thị sau khi tích hợp Supabase.</p></div></>}
+  {section==="customers"&&<div style={card}><b>Danh sách khách hàng</b><p style={{color:"#718096"}}>Chưa có dữ liệu. Tài khoản và số dư được phân tách theo từng người dùng khi kết nối Supabase.</p></div>}
+  {section==="keys"&&<div style={card}><h3 style={{marginTop:0}}>Tạo key kích hoạt</h3><label>Số lượng key</label><input value={keyCount} onChange={e=>setKeyCount(e.target.value)} type="number" min="1" max="500" style={field}/><label>Thời hạn (ngày)</label><input type="number" placeholder="Ví dụ: 30" style={field}/><button style={btn} onClick={()=>setNotice("Tạo key thật cần cơ sở dữ liệu; hiện tại chưa phát hành key.")}>Tạo key</button><p style={{fontSize:12,color:"#946200"}}>Chưa phát hành key thật để tránh tạo mã không thể xác thực.</p></div>}
+  {section==="wallet"&&<div style={card}><h3 style={{marginTop:0}}>Điều chỉnh số dư khách</h3><input placeholder="Email hoặc ID khách hàng" style={field}/><label>Số tiền VNĐ</label><input value={amount} onChange={e=>setAmount(e.target.value)} style={field}/><div style={{display:"flex",gap:8}}><button style={btn} onClick={()=>setNotice("Chức năng cộng tiền sẽ dùng giao dịch nguyên tử trong cơ sở dữ liệu.")}>Cộng số dư</button><button style={{...btn,background:"#64748b"}} onClick={()=>setNotice("Chức năng trừ tiền sẽ kiểm tra số dư trước khi ghi nhận.")}>Trừ số dư</button></div><p style={{color:"#718096",fontSize:12}}>Mọi thay đổi phải có lý do và ghi vào nhật ký giao dịch.</p></div>}
+  {section==="pricing"&&<div style={card}><h3 style={{marginTop:0}}>Giá bán & biên lợi nhuận</h3><label>Tỷ lệ cộng thêm trên chi phí API (%)</label><input type="number" defaultValue="30" style={field}/><label>Tỷ giá USD/VND tham chiếu</label><input type="number" defaultValue="26100" style={field}/><label>Quy tắc tính phí</label><select style={field}><option>Chi phí API thực tế + phần trăm lợi nhuận</option><option>Giá cố định theo model</option></select><button style={btn} onClick={()=>setNotice("Cấu hình giá sẽ được lưu trong bảng cài đặt sau khi tích hợp.")}>Lưu cấu hình</button></div>}
+  {section==="settings"&&<div style={card}><h3 style={{marginTop:0}}>Cấu hình hệ thống</h3><p style={{color:"#718096"}}>API key A6API chính chỉ được đặt trong biến môi trường máy chủ, tuyệt đối không lưu trong trình duyệt hoặc gửi cho khách.</p><label>Email quản trị viên</label><input placeholder="admin@example.com" style={field}/><label>Kênh liên hệ hỗ trợ</label><input placeholder="Link hoặc thông tin liên hệ" style={field}/><button style={btn} onClick={()=>setNotice("Cấu hình sẽ được lưu khi backend sẵn sàng.")}>Lưu</button></div>}
+  {notice&&<p style={{color:"#0d9474",fontSize:13}}>{notice}</p>}
+  </section></div><p style={{color:"#718096",fontSize:11,marginTop:25}}>Sol Admin · Bản dựng giao diện, chưa có quyền quản trị thực tế.</p></div>
+ </main>;
+}
+const field:React.CSSProperties={display:"block",width:"100%",padding:12,margin:"8px 0 16px",border:"1px solid #dce4e8",borderRadius:9,background:"#fff",color:"#17212b"};
