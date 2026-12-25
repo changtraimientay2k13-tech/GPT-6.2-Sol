@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - feature/video-ai-studio
     paths:
       - "app/**"
       - "ios-wrapper/**"
