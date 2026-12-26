@@ -993,3 +993,30 @@ button {
 .studio-account-nav a:active,.studio-account-nav a:hover{background:#ffffff0b}
 .studio-logout{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:18px;border:1px solid #a83c51;border-radius:11px;background:#351c27;color:#ff7b8b;font-size:13px;font-weight:700}
 @media(max-width:600px){.studio-header{gap:8px}.studio-member-brand{gap:7px}.studio-member-brand strong{font-size:13px}.studio-menu-button{width:36px;height:36px}.studio-account-drawer{width:min(340px,88vw)}}
+
+
+/* Final mobile-first layout alignment for the approved three-screen flow */
+.studio-header{width:100%;max-width:980px;justify-content:flex-start;min-height:54px;padding:0 2px}
+.studio-header-left{gap:12px}
+.studio-member-brand{white-space:nowrap}
+.studio-member-brand strong{font-size:15px;letter-spacing:-.2px}
+.studio-profile-centered{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:12px 4px 22px}
+.studio-profile-centered .studio-profile-avatar{width:76px;height:76px}
+.studio-profile-centered .studio-profile-info{align-items:center;width:100%}
+.studio-profile-centered .studio-profile-info>strong{font-size:16px}
+.studio-profile-centered .studio-profile-info>span{font-size:12px}
+.studio-profile-centered .studio-token-balance{margin:7px auto 0}
+.studio-account-drawer{width:min(360px,88vw);padding-left:18px;padding-right:18px;background:linear-gradient(165deg,#172b35 0%,#101923 58%,#0d151e 100%)}
+.studio-drawer-top{margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #344452}
+.studio-account-nav{margin-top:12px}
+.studio-account-nav a{min-height:54px;padding:0 9px;font-size:13px;border-bottom:1px solid rgba(148,163,184,.18)}
+.studio-logout{justify-content:flex-start;padding:0 14px;margin-top:18px;min-height:50px}
+@media(max-width:600px){
+ .studio-header{min-height:50px;gap:0}
+ .studio-header-left{gap:8px}
+ .studio-menu-button{width:38px;height:38px}
+ .studio-member-brand{gap:8px}
+ .studio-member-brand strong{font-size:13px}
+ .studio-member-brand svg{width:21px;height:21px}
+ .studio-profile-centered .studio-profile-avatar{width:72px;height:72px}
+}
