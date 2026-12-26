@@ -39,6 +39,12 @@ export default function MemberProfilePage() {
         return;
       }
       const user = sessionData.session.user;
+      // Keep the authenticated identity available even if the profile query fails
+      // (for example, when the avatar migration has not been applied yet).
+      setUserId(user.id);
+      setEmail(user.email || "");
+      setDisplayName(String(user.user_metadata?.display_name || user.user_metadata?.full_name || ""));
+      setAvatarUrl(String(user.user_metadata?.avatar_url || user.user_metadata?.picture || ""));
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
         .select("display_name, avatar_url")
@@ -48,10 +54,8 @@ export default function MemberProfilePage() {
       if (profileError) {
         setError("Không tải được hồ sơ. Có thể cơ sở dữ liệu chưa cập nhật migration hồ sơ thành viên.");
       } else {
-        setUserId(user.id);
-        setEmail(user.email || "");
         setDisplayName(profile?.display_name || String(user.user_metadata?.display_name || ""));
-        setAvatarUrl(profile?.avatar_url || "");
+        setAvatarUrl(profile?.avatar_url || String(user.user_metadata?.avatar_url || user.user_metadata?.picture || ""));
       }
       setLoading(false);
     }
@@ -68,7 +72,8 @@ export default function MemberProfilePage() {
 
   async function saveProfile() {
     const supabase = getSupabaseBrowserClient();
-    if (!supabase || !userId) return;
+    if (!supabase) { setError("Chưa kết nối được Supabase. Vui lòng tải lại trang."); return; }
+    if (!userId) { setError("Không tìm thấy phiên đăng nhập. Vui lòng đăng nhập lại rồi thử lưu hồ sơ."); return; }
     const name = displayName.trim();
     if (!name) { setError("Vui lòng nhập tên hiển thị."); return; }
     if (setup && !avatarFile && !avatarUrl) { setError("Vui lòng chọn ảnh đại diện riêng."); return; }
@@ -133,7 +138,7 @@ export default function MemberProfilePage() {
         <input style={{...input, opacity:.7}} value={email} readOnly/>
         <label style={label}>Bước 2 · Ảnh đại diện</label>
         <div style={avatarRow}>
-          <div style={avatar}>{avatarPreview || avatarUrl ? <img src={avatarPreview || avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={35}/>}</div>
+          <div style={avatar}>{avatarPreview || avatarUrl ? <img src={avatarPreview || avatarUrl} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/> : <UserRound size={35}/>}</div>
           <label style={upload}><Camera size={17}/> {avatarFile ? "Đã chọn ảnh" : "Chọn ảnh đại diện"}<input type="file" accept="image/*" onChange={e => setAvatarFile(e.target.files?.[0] || null)} style={{display:"none"}}/></label>
         </div>
         <button type="button" disabled={saving} onClick={saveProfile} style={primary}>{saving ? <Loader2 className="spin" size={17}/> : <Save size={17}/>} {saving ? "Đang lưu..." : setup ? "Lưu hồ sơ và tiếp tục" : "Lưu thay đổi hồ sơ"}</button>
