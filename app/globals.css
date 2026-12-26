@@ -925,3 +925,37 @@ button {
  .studio-brand small{font-size:9px}
  .studio-back{font-size:11px}
 }
+
+/* ChatGPT hamburger: the compact launcher shows only the Video AI Studio entry. */
+.top-left{position:relative}
+.chat-studio-menu{position:absolute;left:0;top:calc(100% + 8px);z-index:120;min-width:205px;padding:7px;border:1px solid var(--line);border-radius:12px;background:var(--surface);box-shadow:0 14px 34px #0006}
+.chat-studio-menu a{display:flex;align-items:center;gap:10px;padding:12px;border-radius:8px;color:var(--text);font-size:13px;text-decoration:none;white-space:nowrap}
+.chat-studio-menu a:hover{background:var(--surface2)}
+/* Video AI Studio member header and left-side account drawer */
+.studio-header-left{display:flex;align-items:center;gap:14px;min-width:0}
+.studio-menu-button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--stext);cursor:pointer;flex:none}
+.studio-menu-button:hover,.studio-menu-button:active{background:#ffffff12}
+.studio-member-brand{display:flex;align-items:center;gap:10px;color:#eaf8f3;white-space:nowrap;min-width:0}
+.studio-member-brand svg{color:#22d3b0;flex:none}
+.studio-member-brand strong{font-size:15px;overflow:hidden;text-overflow:ellipsis}
+.studio-drawer-backdrop{position:fixed;inset:0;z-index:150;background:rgba(0,0,0,.62);border:0;padding:0}
+.studio-account-drawer{position:fixed;z-index:151;left:0;top:0;bottom:0;width:min(350px,88vw);overflow-y:auto;overscroll-behavior:contain;background:linear-gradient(160deg,#18212b,#10161f);border-right:1px solid #344252;box-shadow:18px 0 55px #0008;padding:calc(18px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));color:#f3f7fb;animation:studio-drawer-in .22s ease-out}
+@keyframes studio-drawer-in{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.studio-drawer-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.studio-drawer-top strong{font-size:16px}
+.studio-drawer-top button{border:0;background:transparent;color:#cbd5e1;padding:8px}
+.studio-profile{display:flex;align-items:center;gap:13px;padding:8px 2px 20px;border-bottom:1px solid #354253}
+.studio-profile-avatar{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:linear-gradient(145deg,#176d80,#164c5c);color:#b9f5ec}
+.studio-profile-avatar img{width:100%;height:100%;object-fit:cover}
+.studio-profile-info{min-width:0;display:flex;flex-direction:column;gap:5px}
+.studio-profile-info>strong{font-size:14px;overflow-wrap:anywhere}
+.studio-profile-info>span{font-size:11px;color:#aab7c6;overflow-wrap:anywhere}
+.studio-token-balance{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-top:4px;padding:6px 9px;border:1px solid #167e70;border-radius:22px;background:#10332f;color:#8ef0d3;font-size:11px;font-weight:700}
+.studio-account-nav{margin-top:14px}
+.studio-account-nav a{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 10px;border-bottom:1px solid #2a3543;color:#e8edf5;text-decoration:none;font-size:13px}
+.studio-account-nav a>svg:first-child{color:#56cbb5;flex:none}
+.studio-account-nav a span{flex:1}
+.studio-account-nav a>svg:last-child{color:#aab8c8}
+.studio-account-nav a:active,.studio-account-nav a:hover{background:#ffffff0b}
+.studio-logout{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:48px;margin-top:18px;border:1px solid #a83c51;border-radius:11px;background:#351c27;color:#ff7b8b;font-size:13px;font-weight:700}
+@media(max-width:600px){.studio-header{gap:8px}.studio-member-brand{gap:7px}.studio-member-brand strong{font-size:13px}.studio-menu-button{width:36px;height:36px}.studio-account-drawer{width:min(340px,88vw)}}
