@@ -156,6 +156,7 @@ export default function Home() {
 
   useEffect(() => {
     let alive = true;
+    let unsubscribe: (() => void) | undefined;
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       supabase.auth.getSession().then(({ data }) => {
@@ -164,7 +165,7 @@ export default function Home() {
       const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
         if (session) window.location.replace("/video-studio/");
       });
-      return () => { alive = false; listener.subscription.unsubscribe(); };
+      unsubscribe = () => listener.subscription.unsubscribe();
     }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -189,6 +190,7 @@ export default function Home() {
       }
     } catch {}
     setReady(true);
+    return () => { alive = false; unsubscribe?.(); };
   }, []);
 
   useEffect(() => {
