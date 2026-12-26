@@ -71,8 +71,19 @@ export default function MemberPortal() {
   const googleLogin=async()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel.");return;}
     setBusy(true);
-    const {error}=await supabase.auth.signInWithOAuth({provider:"google",options:{redirectTo:window.location.origin+"/video-studio/"}});
-    if(error){setNotice(error.message);setBusy(false);}
+    setNotice("");
+    try{
+      const {data,error}=await supabase.auth.signInWithOAuth({
+        provider:"google",
+        options:{redirectTo:window.location.origin+"/video-studio/",queryParams:{access_type:"offline",prompt:"select_account"}}
+      });
+      if(error)throw error;
+      if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
+      window.location.assign(data.url);
+    }catch(e){
+      setNotice(e instanceof Error?e.message:"Không thể kết nối Google. Vui lòng thử lại.");
+      setBusy(false);
+    }
   };
   const resetPassword=async()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel.");return;}
