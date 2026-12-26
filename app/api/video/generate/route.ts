@@ -28,7 +28,7 @@ export async function POST(req:NextRequest){
  if(reserve?.status==="insufficient")return NextResponse.json({error:`Không đủ Token. Cần ${tokenCost.toLocaleString("vi-VN")} Token; số dư hiện tại ${Number(reserve.token_balance||0).toLocaleString("vi-VN")} Token.`,requiredToken:tokenCost,balanceToken:reserve.token_balance},{status:402});
  if(reserve?.status==="no_wallet")return NextResponse.json({error:"Chưa tìm thấy ví thành viên."},{status:404});
  if(reserve?.status==="conflict")return NextResponse.json({error:"Mã yêu cầu đã được sử dụng."},{status:409});
- if(reserve?.status==="duplicate")return NextResponse.json({id:requestKey,status:"submitting",duplicate:true,tokenCost},{status:202});
+ if(reserve?.status==="duplicate"){if(reserve.provider_job_id)return NextResponse.json({id:reserve.provider_job_id,status:reserve.job_status||"queued",duplicate:true,tokenCost:reserve.token_cost},{status:202});return NextResponse.json({error:"Yêu cầu này đang được gửi hoặc cần đối soát. Không gửi lại để tránh phát sinh phí trùng."},{status:409});}
  const body=new FormData();body.set("model",model);body.set("prompt",prompt);body.set("seconds",String(seconds));body.set("size",size);
  if(image instanceof File)body.set("input_reference",image,image.name);
  try{
