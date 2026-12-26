@@ -14,7 +14,7 @@ export default function MemberPortal() {
   const [dark,setDark]=useState(false);
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
-  const [showAuthForm,setShowAuthForm]=useState(false);
+  const [showAuthForm,setShowAuthForm]=useState(true);
   const [auth,setAuth]=useState<"login"|"register">("login");
   const [session,setSession]=useState<Session|null>(null);
   const [email,setEmail]=useState("");
@@ -43,8 +43,8 @@ export default function MemberPortal() {
   useEffect(()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
     let alive=true;
-    supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session)}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);});
+    supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session);if(data.session)window.location.replace("/video-studio/");}});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);if(nextSession)window.location.replace("/video-studio/");});
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
