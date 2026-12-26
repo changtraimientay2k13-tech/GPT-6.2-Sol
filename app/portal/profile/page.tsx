@@ -16,6 +16,7 @@ export default function MemberProfilePage() {
   const [displayName, setDisplayName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState("");
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [notice, setNotice] = useState("");
@@ -56,6 +57,13 @@ export default function MemberProfilePage() {
     void load();
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (!avatarFile) { setAvatarPreview(""); return; }
+    const url = URL.createObjectURL(avatarFile);
+    setAvatarPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [avatarFile]);
 
   async function saveProfile() {
     const supabase = getSupabaseBrowserClient();
@@ -124,11 +132,11 @@ export default function MemberProfilePage() {
         <input style={{...input, opacity:.7}} value={email} readOnly/>
         <label style={label}>Bước 2 · Ảnh đại diện</label>
         <div style={avatarRow}>
-          <div style={avatar}>{avatarFile ? <img src={URL.createObjectURL(avatarFile)} alt="Ảnh xem trước"/> : avatarUrl ? <img src={avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={35}/>}</div>
+          <div style={avatar}>{avatarPreview || avatarUrl ? <img src={avatarPreview || avatarUrl} alt="Ảnh đại diện"/> : <UserRound size={35}/>}</div>
           <label style={upload}><Camera size={17}/> {avatarFile ? "Đã chọn ảnh" : "Chọn ảnh đại diện"}<input type="file" accept="image/*" onChange={e => setAvatarFile(e.target.files?.[0] || null)} style={{display:"none"}}/></label>
         </div>
         <button type="button" disabled={saving} onClick={saveProfile} style={primary}>{saving ? <Loader2 className="spin" size={17}/> : <Save size={17}/>} {saving ? "Đang lưu..." : setup ? "Lưu hồ sơ và tiếp tục" : "Lưu thay đổi hồ sơ"}</button>
-        {!setup && <div style={passwordBox}>
+        {!setup && <div id="password" style={passwordBox}>
           <h2 style={sectionTitle}><LockKeyhole size={18}/> Đổi mật khẩu</h2>
           <label style={label}>Mật khẩu mới</label>
           <input style={input} type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Tối thiểu 8 ký tự"/>
