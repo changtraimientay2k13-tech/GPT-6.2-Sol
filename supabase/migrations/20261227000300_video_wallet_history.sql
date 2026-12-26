@@ -11,6 +11,7 @@ create table if not exists public.video_jobs (
   token_cost bigint not null check (token_cost > 0),
   video_url text,
   error_message text,
+  refunded_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -77,3 +78,22 @@ revoke all on function public.refund_video_reservation(uuid,text) from public,an
 grant execute on function public.reserve_video_tokens(uuid,uuid,text,text,bigint,bigint) to service_role;
 grant execute on function public.finish_video_submission(uuid,text,text) to service_role;
 grant execute on function public.refund_video_reservation(uuid,text) to service_role;
+
+create or replace function public.refund_failed_video_job(
+  p_provider_job_id text, p_reason text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare v_job public.video_jobs%rowtype;
+begin
+  select * into v_job from public.video_jobs where provider_job_id=p_provider_job_id for update;
+  if not found then return jsonb_build_object('status','not_found'); end if;
+  if lower(v_job.status) not in ('failed','error','cancelled') then return jsonb_build_object('status','not_failed'); end if;
+  if v_job.refunded_at is not null then return jsonb_build_object('status','already_refunded'); end if;
+  update public.wallets set token_balance=token_balance+v_job.token_cost,
+    balance_vnd=balance_vnd+v_job.cost_vnd,updated_at=now() where user_id=v_job.user_id;
+  insert into public.wallet_transactions(user_id,amount_vnd,transaction_type,description)
+    values(v_job.user_id,v_job.cost_vnd,'video_refund','Hoàn Token video thất bại: '||v_job.model);
+  update public.video_jobs set refunded_at=now(),error_message=coalesce(left(p_reason,500),error_message),updated_at=now() where id=v_job.id;
+  return jsonb_build_object('status','refunded');
+end; $$;
+revoke all on function public.refund_failed_video_job(text,text) from public,anon,authenticated;
+grant execute on function public.refund_failed_video_job(text,text) to service_role;
