@@ -1288,89 +1288,93 @@ button {
 .guest-drawer-footer strong svg,.guest-heart{color:var(--sol-neon-turquoise)!important}
 
 
-/* FINAL GIAO DIEN 1 COLOR OVERRIDE
-   Match the supplied emerald-teal reference. Color-only: no layout or geometry changes. */
+/* GIAO DIỆN 1 — final reference palette.
+   Color-only overrides. Keep all existing layout, spacing, component order and navigation. */
 :root{
   --sol-emerald:#00745b;
   --sol-emerald-deep:#03483f;
-  --sol-emerald-dark:#031719;
   --sol-neon-turquoise:#00e6d2;
 }
 .studio-page{
   background:
-    radial-gradient(ellipse at 50% 14%,rgba(0,116,91,.25),transparent 40%),
-    radial-gradient(ellipse at 10% 62%,rgba(3,72,63,.22),transparent 36%),
-    linear-gradient(160deg,#031719 0%,#062a2b 52%,#03151b 100%)!important;
+    radial-gradient(ellipse at 50% 14%,rgba(0,116,91,.18),transparent 40%),
+    radial-gradient(ellipse at 10% 62%,rgba(3,72,63,.16),transparent 36%),
+    linear-gradient(160deg,#061321 0%,#082333 52%,#041522 100%)!important;
   color:#f0fffc!important;
 }
 .studio-header{
-  background:linear-gradient(90deg,#04252d 0%,#07504d 100%)!important;
-  border-bottom:1px solid rgba(0,230,210,.32)!important;
+  background:linear-gradient(90deg,#061b2b 0%,#06434a 100%)!important;
+  border-bottom:1px solid rgba(0,230,210,.30)!important;
 }
 .studio-hero-art{
-  background:radial-gradient(ellipse at center,rgba(0,230,210,.16),transparent 58%),linear-gradient(110deg,#05272c,#07534c 50%,#05272c)!important;
+  background:radial-gradient(ellipse at center,rgba(0,230,210,.17),transparent 58%),linear-gradient(110deg,#06202e,#07504d 50%,#06202e)!important;
   border-color:rgba(0,230,210,.38)!important;
 }
 .studio-hero-art:before,.studio-hero-art:after{border-color:rgba(0,230,210,.27)!important}
 .studio-play-orb{
-  border-color:#00e6d2!important;color:#c4fff7!important;background:rgba(0,116,91,.24)!important;
+  border-color:#00e6d2!important;color:#c4fff7!important;background:rgba(0,116,91,.22)!important;
   box-shadow:0 0 20px rgba(0,230,210,.3),inset 0 0 18px rgba(0,230,210,.12)!important;
 }
 .studio-film-ribbon{color:#00e6d2!important}
 .studio-intro h1 span{color:#00e6d2!important;text-shadow:0 0 18px rgba(0,230,210,.28)!important}
 .studio-intro p{color:#d7f4ef!important}
 .studio-card{
-  border-color:rgba(0,230,210,.28)!important;
-  background:linear-gradient(155deg,#0a3034,#061f2a)!important;
+  border-color:rgba(0,230,210,.25)!important;
+  background:linear-gradient(155deg,#0b2b3b,#071c2b)!important;
 }
 .studio-tabs{border-color:rgba(0,230,210,.18)!important}
-.studio-tabs span.active{color:#8ef7e9!important;background:rgba(0,116,91,.34)!important}
+.studio-tabs span.active{color:#8ef7e9!important;background:rgba(0,116,91,.30)!important}
 .studio-label,.studio-style-heading{color:#dffaf5!important}
 .studio-style-heading svg{color:#8cefe2!important}
 .studio-prompt,.studio-options select{
-  background:#0b151d!important;color:#f0fffc!important;border-color:#245b59!important;
+  background:#0b1926!important;color:#f0fffc!important;border-color:#285263!important;
 }
-.studio-prompt::placeholder{color:#a8c3c1!important}
+.studio-prompt::placeholder{color:#a8c3c9!important}
 .studio-prompt:focus{border-color:#00cdbb!important}
-.studio-upload{border-color:#28766b!important;background:rgba(3,44,43,.35)!important;color:#d8f8f1!important}
-.studio-style-card{border-color:#17665d!important;background:#082b30!important;color:#f0fffc!important}
+.studio-upload{border-color:#28766b!important;background:rgba(5,35,48,.45)!important;color:#d8f8f1!important}
+.studio-style-card{border-color:#245568!important;background:#0a2638!important;color:#f0fffc!important}
 .studio-style-card.selected{
   border-color:#00e6d2!important;
   box-shadow:0 0 0 2px rgba(0,230,210,.14),0 0 17px rgba(0,230,210,.22)!important;
 }
-.studio-price{background:#08272a!important;border-color:rgba(0,230,210,.22)!important}
+.studio-price{background:#092735!important;border-color:rgba(0,230,210,.22)!important}
 .studio-create{
   background:linear-gradient(100deg,#00745b 0%,#008b78 100%)!important;
   color:#effffb!important;border:1px solid rgba(0,230,210,.52)!important;
 }
+.studio-history{background:linear-gradient(160deg,#0b2535,#071a29)!important;border-color:#214253!important}
 .studio-history h2{color:#eafffc!important}
 .studio-empty,.studio-job{border-color:rgba(0,230,210,.18)!important}
 .studio-status,.studio-job a{color:#8cefe2!important}
 .studio-account-drawer{
-  background:linear-gradient(165deg,#092d3b 0%,#082638 58%,#061b2b 100%)!important;
-  border-right:1px solid rgba(0,230,210,.3)!important;
+  background:linear-gradient(165deg,#0b2940 0%,#082238 58%,#06182b 100%)!important;
+  border-right:1px solid rgba(0,230,210,.28)!important;
 }
+.studio-profile{border-bottom-color:rgba(130,190,205,.22)!important}
+.studio-profile-info>span{color:#b5cbd6!important}
 .studio-profile-centered .studio-profile-avatar{
-  background:linear-gradient(145deg,#087e72,#064c50)!important;
-  border-color:rgba(0,230,210,.42)!important;
-  box-shadow:0 0 18px rgba(0,230,210,.16)!important;
+  background:linear-gradient(145deg,#168db0,#174b76)!important;
+  border-color:rgba(110,227,239,.42)!important;
+  box-shadow:0 0 18px rgba(15,190,205,.16)!important;
 }
 .studio-token-balance{
-  background:linear-gradient(100deg,#006b60,#078b80)!important;
+  background:linear-gradient(100deg,#087e79,#0a8f8a)!important;
   border:1px solid #00e6d2!important;color:#eafffc!important;
 }
-.studio-account-nav a{border-bottom:1px solid rgba(0,230,210,.12)!important;color:#e8f8fa!important}
-.studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:#8cefe2!important}
+.studio-token-balance svg{color:#b7f56a!important;fill:#b7f56a!important}
+.studio-account-nav a{border-bottom:1px solid rgba(148,190,205,.14)!important;color:#e8f8fa!important}
+.studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:#d9eff5!important}
 .studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(0,230,210,.08)!important}
+.studio-logout{border:0!important;background:transparent!important;color:#ff5571!important}
 .guest-drawer{
-  background:radial-gradient(ellipse at 50% -8%,rgba(0,116,91,.28),transparent 42%),linear-gradient(160deg,#04252d 0%,#062a2b 56%,#03151b 100%)!important;
-  border-right:1px solid rgba(0,230,210,.32)!important;
+  background:radial-gradient(ellipse at 50% -8%,rgba(0,116,91,.22),transparent 42%),linear-gradient(160deg,#061b2b 0%,#082333 56%,#041522 100%)!important;
+  border-right:1px solid rgba(0,230,210,.30)!important;
 }
 .guest-drawer:before,.guest-drawer:after{background:linear-gradient(90deg,transparent,#00745b,#00e6d2,transparent)!important}
-.guest-brand-mark{background:linear-gradient(140deg,#006b55,#008b78)!important;box-shadow:0 8px 28px rgba(0,116,91,.32)!important}
-.guest-brand span{color:#00e6d2!important;text-shadow:0 0 13px rgba(0,230,210,.28)!important}
+.guest-brand-mark{background:linear-gradient(140deg,#006b55,#008b78)!important;box-shadow:0 8px 28px rgba(0,116,91,.28)!important}
+.guest-brand span{color:#00e6d2!important;text-shadow:0 0 13px rgba(0,230,210,.26)!important}
 .guest-divider{background:linear-gradient(90deg,transparent,#00745b,#00e6d2,transparent)!important}
-.guest-login-card{border-color:rgba(0,230,210,.25)!important;background:linear-gradient(145deg,rgba(9,48,52,.82),rgba(6,31,42,.94))!important}
-.guest-user-icon{color:#c4fff7!important;background:linear-gradient(145deg,#087e72,#064c50)!important;border-color:rgba(0,230,210,.4)!important}
-.guest-login-button{background:linear-gradient(100deg,#006b55,#008b78)!important;border:1px solid rgba(0,230,210,.42)!important;box-shadow:0 8px 23px rgba(0,116,91,.28)!important}
+.guest-login-card{border-color:rgba(0,230,210,.24)!important;background:linear-gradient(145deg,rgba(9,48,58,.82),rgba(6,28,44,.94))!important}
+.guest-user-icon{color:#c4fff7!important;background:linear-gradient(145deg,#087e72,#064c50)!important;border-color:rgba(0,230,210,.38)!important}
+.guest-login-button{background:linear-gradient(100deg,#006b55,#008b78)!important;border:1px solid rgba(0,230,210,.42)!important;box-shadow:0 8px 23px rgba(0,116,91,.24)!important}
 .guest-drawer-footer strong svg,.guest-heart{color:#00e6d2!important}
