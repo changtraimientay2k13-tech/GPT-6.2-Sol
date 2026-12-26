@@ -21,7 +21,7 @@ import {
   Paperclip,
   X,
   FileText,
-  MoreHorizontal,
+  Menu,
 } from "lucide-react";
 
 type Attachment = {
@@ -643,15 +643,19 @@ export default function Home() {
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label="Bật tắt thanh bên"
+              onClick={() => setTopMenuOpen((open) => !open)}
+              aria-label="Mở menu ứng dụng"
+              aria-expanded={topMenuOpen}
             >
-              {sidebarOpen ? (
-                <PanelLeftClose size={19} />
-              ) : (
-                <PanelLeftOpen size={19} />
-              )}
+              <Menu size={21} />
             </button>
+            {topMenuOpen && (
+              <div className="chat-studio-menu">
+                <Link href="/portal/" onClick={() => setTopMenuOpen(false)}>
+                  <Sparkles size={17} /> Video AI Studio
+                </Link>
+              </div>
+            )}
             <span className="top-title">
               MyGPT <span className="model-muted">/ GPT-6.2 Sol</span>
             </span>
@@ -672,25 +676,7 @@ export default function Home() {
             >
               <Plus size={16} /> Mới
             </button>
-            <div className="top-menu-wrap">
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="Mở menu"
-                aria-expanded={topMenuOpen}
-                onClick={() => setTopMenuOpen((open) => !open)}
-              >
-                <MoreHorizontal size={21} />
-              </button>
-              {topMenuOpen && (
-                <div className="top-menu">
-                  <Link href="/portal/" onClick={() => setTopMenuOpen(false)}>
-                    <Sparkles size={17} /> Video AI Studio
-                  </Link>
-                </div>
-              )}
             </div>
-          </div>
         </header>
 
         <div className="conversation">
