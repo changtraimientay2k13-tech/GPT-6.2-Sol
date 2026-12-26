@@ -4,7 +4,6 @@ import {getSupabaseBrowserClient} from "../../lib/supabase/client";
 import {Menu,Clapperboard,ImagePlus,Loader2,Download,Sparkles,Video,X,UserRound,LockKeyhole,Coins,History,Code2,Settings,Headset,TriangleAlert,ChevronRight,LogOut} from "lucide-react";
 type Model={id:string;priceVnd:number|null;tokenCost:number|null};
 type Job={id:string;providerJobId?:string;model:string;prompt:string;status:string;videoUrl?:string;createdAt:number;tokenCost?:number};
-const VND=26100;
 const API_BASE_URL=process.env.NEXT_PUBLIC_API_BASE_URL||"";
 export default function VideoStudio(){
  const [models,setModels]=useState<Model[]>([]),[model,setModel]=useState(""),[prompt,setPrompt]=useState(""),[seconds,setSeconds]=useState("5"),[ratio,setRatio]=useState("16:9"),[image,setImage]=useState<File|null>(null),[jobs,setJobs]=useState<Job[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[accessToken,setAccessToken]=useState(""),[embedded,setEmbedded]=useState(false);
