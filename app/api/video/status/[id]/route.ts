@@ -19,6 +19,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{id:string}>}){
   if(r.ok){
    const status=String(data.status||data.state||"in_progress"),videoUrl=data.video_url||data.metadata?.video_url||data.data?.[0]?.video_url||data.output?.url||null;
    await admin.from("video_jobs").update({status,video_url:videoUrl,updated_at:new Date().toISOString()}).eq("id",job.id).eq("user_id",user.id);
+   if(["failed","error","cancelled"].includes(status.toLowerCase()))await admin.rpc("refund_failed_video_job",{p_provider_job_id:id,p_reason:"A6API xác nhận tác vụ thất bại."});
   }
   return NextResponse.json(data,{status:r.status});
  }catch{return NextResponse.json({error:"Không truy vấn được trạng thái video."},{status:502});}
