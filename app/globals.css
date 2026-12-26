@@ -1092,3 +1092,44 @@ button {
  .studio-style-card span{font-size:10px}
  .studio-account-drawer{width:min(360px,88vw)}
 }
+
+
+/* Giao diện 1: final palette normalization — preserve the approved layout. */
+:root{color-scheme:dark}
+.studio-page{
+ background:
+  radial-gradient(ellipse at 50% 16%,rgba(16,163,127,.19),transparent 39%),
+  radial-gradient(ellipse at 12% 58%,rgba(7,91,69,.16),transparent 35%),
+  linear-gradient(160deg,#030b08 0%,#061710 52%,#030d09 100%)!important;
+}
+.studio-header{background:linear-gradient(90deg,rgba(4,25,18,.97),rgba(5,55,40,.93))!important;border-bottom:1px solid rgba(45,226,165,.2)!important}
+.studio-hero-art{background:radial-gradient(ellipse at center,rgba(16,163,127,.22),transparent 56%),linear-gradient(110deg,#071b14,#064331 50%,#071b14)!important;border-color:rgba(42,210,157,.24)!important}
+.studio-play-orb{border-color:#36d6a8!important;color:#c4ffea!important;background:rgba(16,163,127,.13)!important;box-shadow:0 0 20px rgba(16,163,127,.28),inset 0 0 18px rgba(16,163,127,.12)!important}
+.studio-film-ribbon{color:#75e8c0!important}
+.studio-intro h1 span{color:#35d6a7!important;text-shadow:0 0 18px rgba(35,227,170,.24)!important}
+.studio-card{border-color:rgba(50,194,145,.3)!important;background:linear-gradient(155deg,rgba(8,40,28,.98),rgba(5,24,16,.98))!important}
+.studio-style-card{border-color:#285b46!important;background:#0b2419!important}
+.studio-style-card.selected{border-color:#13d99a!important;box-shadow:0 0 0 2px rgba(19,217,154,.12),0 0 17px rgba(19,217,154,.2)!important}
+.studio-create{background:linear-gradient(100deg,#087e63,#10a37f 58%,#20c391)!important;color:#effff8!important}
+.studio-account-drawer{
+ background:linear-gradient(165deg,#102a22 0%,#081b13 58%,#06130d 100%)!important;
+ border-right:1px solid rgba(56,206,151,.28)!important;
+}
+.studio-profile-centered .studio-profile-avatar{background:linear-gradient(145deg,#087e63,#104c38)!important;border-color:rgba(110,239,190,.35)!important;box-shadow:0 0 18px rgba(15,190,130,.16)!important}
+.studio-token-balance{background:linear-gradient(100deg,#087e63,#0a9b70)!important;border-color:#21d89b!important;color:#e4fff4!important}
+.studio-account-nav a{border-bottom:1px solid rgba(91,170,130,.13)!important;color:#e8f5ef!important}
+.studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:#72dfb2!important}
+.studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(50,207,145,.1)!important}
+.studio-logout{border:1px solid #8b3946!important;background:#2b1720!important;color:#ff8996!important}
+.guest-drawer{
+ background:radial-gradient(ellipse at 50% -8%,rgba(16,163,127,.26),transparent 42%),radial-gradient(ellipse at 5% 100%,rgba(7,91,69,.2),transparent 38%),linear-gradient(160deg,#071b15 0%,#081710 55%,#050d09 100%)!important;
+ border-right:1px solid rgba(56,206,151,.32)!important;
+}
+.guest-drawer:before,.guest-drawer:after{background:linear-gradient(90deg,transparent,#087e63,#35d6a7,transparent)!important}
+.guest-brand-mark{background:linear-gradient(140deg,#087e63,#10a37f)!important;box-shadow:0 8px 28px rgba(16,163,127,.28)!important}
+.guest-brand span{color:#75e8c0!important;text-shadow:0 0 13px rgba(61,199,160,.35)!important}
+.guest-divider{background:linear-gradient(90deg,transparent,rgba(16,163,127,.85),rgba(53,214,167,.8),transparent)!important}
+.guest-login-card{border-color:rgba(102,190,145,.28)!important;background:linear-gradient(145deg,rgba(16,48,34,.72),rgba(8,25,17,.88))!important}
+.guest-user-icon{color:#a9f5d4!important;background:linear-gradient(145deg,#176d50,#123b2b)!important;border-color:rgba(121,220,175,.38)!important}
+.guest-login-button{background:linear-gradient(100deg,#087e63,#10a37f)!important;box-shadow:0 8px 23px rgba(16,163,127,.25)!important}
+.guest-drawer-footer strong svg,.guest-heart{color:#75dcb5!important}
