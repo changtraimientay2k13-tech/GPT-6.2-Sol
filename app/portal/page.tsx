@@ -56,7 +56,7 @@ export default function MemberPortal() {
     setBusy(true);setNotice("");
     try{
       if(auth==="register"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/video-studio/"}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/auth/callback?next=%2Fvideo-studio%2F"}});
         if(error)throw error;
         if(data.session)setNotice("Đăng ký thành công. Tài khoản đã đăng nhập.");
         else setNotice("Đã tạo tài khoản. Anh kiểm tra email để xác nhận rồi quay lại đăng nhập nhé.");
@@ -75,7 +75,7 @@ export default function MemberPortal() {
     try{
       const {data,error}=await supabase.auth.signInWithOAuth({
         provider:"google",
-        options:{redirectTo:window.location.origin+"/video-studio/",queryParams:{access_type:"offline",prompt:"select_account"}}
+        options:{redirectTo:window.location.origin+"/auth/callback?next=%2Fvideo-studio%2F",queryParams:{access_type:"offline",prompt:"select_account"}}
       });
       if(error)throw error;
       if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
