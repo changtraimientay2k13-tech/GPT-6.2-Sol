@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { getSupabaseBrowserClient } from "../lib/supabase/client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -22,6 +23,10 @@ import {
   X,
   FileText,
   Menu,
+  Clapperboard,
+  ChevronRight,
+  LogIn,
+  UserRound,
 } from "lucide-react";
 
 type Attachment = {
@@ -151,6 +156,17 @@ export default function Home() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let alive = true;
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (alive && data.session) window.location.replace("/video-studio/");
+      });
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) window.location.replace("/video-studio/");
+      });
+      return () => { alive = false; listener.subscription.unsubscribe(); };
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -637,6 +653,22 @@ export default function Home() {
         </div>
       </aside>
 
+      {topMenuOpen && (
+        <>
+          <button type="button" className="guest-drawer-backdrop" aria-label="Đóng menu" onClick={() => setTopMenuOpen(false)} />
+          <aside className="guest-drawer" aria-label="Menu GPT-6.2 Video AI Studio">
+            <button type="button" className="guest-drawer-close" aria-label="Đóng menu" onClick={() => setTopMenuOpen(false)}><X size={21}/></button>
+            <div className="guest-brand"><div className="guest-brand-mark"><Clapperboard size={25}/></div><div><strong>GPT-6.2</strong><span>VIDEO AI STUDIO</span></div></div>
+            <p className="guest-tagline">Tạo video đỉnh cao - Không giới hạn sáng tạo!</p>
+            <div className="guest-divider"/>
+            <section className="guest-login-card">
+              <div className="guest-login-heading"><div className="guest-user-icon"><UserRound size={29}/></div><div><strong>Đăng nhập để sử dụng</strong><span>Trải nghiệm đầy đủ tính năng Video AI Studio</span></div></div>
+              <button type="button" className="guest-login-button" onClick={() => window.location.assign("/portal/")}><LogIn size={18}/> Đăng nhập <ChevronRight size={18}/></button>
+            </section>
+            <div className="guest-drawer-footer"><strong><Sparkles size={17}/> GPT-6.2 Sol</strong><span>Sáng tạo không giới hạn <span className="guest-heart">♥</span></span></div>
+          </aside>
+        </>
+      )}
       <section className="main-panel">
         <header className="topbar">
           <div className="top-left">
@@ -649,13 +681,6 @@ export default function Home() {
             >
               <Menu size={21} />
             </button>
-            {topMenuOpen && (
-              <div className="chat-studio-menu">
-                <Link href="/video-studio/" onClick={() => setTopMenuOpen(false)}>
-                  <Sparkles size={17} /> Video AI Studio
-                </Link>
-              </div>
-            )}
             <span className="top-title">
               MyGPT <span className="model-muted">/ GPT-6.2 Sol</span>
             </span>
