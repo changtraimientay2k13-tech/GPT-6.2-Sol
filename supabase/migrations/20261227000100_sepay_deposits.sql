@@ -83,7 +83,7 @@ begin
   end if;
 
   if v_order.amount_vnd <> p_amount_vnd then
-    update public.deposit_webhook_events
+    update public.sepay_webhook_events
       set status = 'amount_mismatch', processed_at = now()
       where id = p_sepay_transaction_id;
     return jsonb_build_object('status', 'amount_mismatch');
