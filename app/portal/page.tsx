@@ -7,6 +7,8 @@ import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
 type Theme = "light" | "dark" | "system";
+type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
+type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
 const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(n);
 
 export default function MemberPortal() {
@@ -22,7 +24,12 @@ export default function MemberPortal() {
   const [confirmPassword,setConfirmPassword]=useState("");
   const [key,setKey]=useState("");
   const [depositAmount,setDepositAmount]=useState(50000);
-  const [depositOrder,setDepositOrder]=useState<{orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string}|null>(null);
+  const [depositOrder,setDepositOrder]=useState<DepositOrder|null>(null);
+  const [walletBalanceVnd,setWalletBalanceVnd]=useState(0);
+  const [walletTokenBalance,setWalletTokenBalance]=useState(0);
+  const [walletTransactions,setWalletTransactions]=useState<WalletTransaction[]>([]);
+  const [walletLoading,setWalletLoading]=useState(false);
+  const [checkingDeposit,setCheckingDeposit]=useState(false);
   const [creatingOrder,setCreatingOrder]=useState(false);
   const [qrAvailable,setQrAvailable]=useState(true);
   const [notice,setNotice]=useState("");
@@ -101,6 +108,40 @@ export default function MemberPortal() {
     setNotice(error?error.message:"Đã gửi email đặt lại mật khẩu nếu địa chỉ tồn tại trong hệ thống.");
     setBusy(false);
   };
+  const loadWalletSummary=async()=>{
+    if(!session?.access_token)return;
+    setWalletLoading(true);
+    try{
+      const response=await fetch("/api/wallet/summary",{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Không tải được số dư ví.");
+      setWalletBalanceVnd(result.balanceVnd??0);
+      setWalletTokenBalance(result.tokenBalance??0);
+      setWalletTransactions(result.transactions??[]);
+    }catch(e){setNotice(e instanceof Error?e.message:"Không tải được dữ liệu ví.");}
+    finally{setWalletLoading(false);}
+  };
+  const checkDeposit=async()=>{
+    if(!session?.access_token||!depositOrder?.orderId)return;
+    setCheckingDeposit(true);
+    try{
+      const response=await fetch(`/api/wallet/deposit-orders/status?orderId=${encodeURIComponent(depositOrder.orderId)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Không kiểm tra được đơn nạp.");
+      setDepositOrder({...depositOrder,status:result.status});
+      if(result.status==="paid"){
+        await loadWalletSummary();
+        setNotice(`Đã xác nhận nạp thành công ${money(result.amountVnd)} và cộng ${Number(result.tokenAmount).toLocaleString("vi-VN")} Token.`);
+      }else if(result.status==="pending"){
+        setNotice("Ngân hàng/SePay chưa xác nhận giao dịch cho đơn này. Anh vui lòng đợi rồi kiểm tra lại.");
+      }else if(result.status==="expired"){
+        setNotice("Mã nạp đã hết hạn. Vui lòng tạo mã nạp mới trước khi chuyển khoản.");
+      }else{
+        setNotice("Đơn nạp đang cần quản trị viên đối soát. Token chưa được cộng tự động.");
+      }
+    }catch(e){setNotice(e instanceof Error?e.message:"Không kiểm tra được đơn nạp.");}
+    finally{setCheckingDeposit(false);}
+  };
   const createDepositOrder=async()=>{
     if(!session?.access_token){setNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");return;}
     setCreatingOrder(true);setNotice("");
@@ -108,7 +149,7 @@ export default function MemberPortal() {
       const response=await fetch("/api/wallet/deposit-orders",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({amountVnd:depositAmount})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Không tạo được mã nạp tiền.");
-      setDepositOrder(result);
+      setDepositOrder({...result,status:"pending"});
       setNotice("Đã tạo mã nạp tiền riêng cho đơn này. Chỉ chuyển khoản sau khi kiểm tra đúng số tiền và nội dung.");
     }catch(e){setNotice(e instanceof Error?e.message:"Không tạo được mã nạp tiền. Vui lòng thử lại.");}
     finally{setCreatingOrder(false);}
@@ -289,17 +330,17 @@ export default function MemberPortal() {
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="studio"&&<section style={{...panel,minHeight:260,display:"grid",placeContent:"center",textAlign:"center",gap:12}}><div style={{display:"grid",placeItems:"center",margin:"0 auto",width:54,height:54,borderRadius:16,background:"#123d33",color:"#70d7b7"}}><Clapperboard size={27}/></div><h2 style={{margin:0}}>Video AI Studio</h2><p className="sol-muted" style={{margin:0}}>Mở không gian tạo video riêng, không nhúng vào giao diện chat GPT.</p><a href="/video-studio/" style={{...btn,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}> <Clapperboard size={17}/> Mở Video AI Studio</a></section>}
       {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt giao diện</h3><p className="sol-muted">Chọn chế độ hiển thị cho ứng dụng.</p><div className="sol-theme">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)}><I size={17}/><span style={{fontSize:12,marginLeft:5}}>{label}</span></button>)}</div></div>}
-      {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>0 ₫</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>0</strong><small>Chưa có giao dịch</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
+      {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
       {tab==="wallet"&&<section className="sol-wallet-page">
         <div className="sol-wallet-title"><div className="sol-wallet-title-icon"><Wallet size={30}/></div><div><h1>Ví &amp; Nạp tiền</h1><p>Nạp tiền để nhận Token và sử dụng các tính năng cao cấp</p></div></div>
-        <div className="sol-wallet-balance"><div className="sol-wallet-balance-part"><Coins size={38}/><div><small>Số dư hiện tại</small><strong>0 đ</strong></div></div><div className="sol-wallet-balance-part"><Sparkles size={38}/><div><small>Token tương đương</small><strong>0 Token</strong></div></div></div>
+        <div className="sol-wallet-balance"><div className="sol-wallet-balance-part"><Coins size={38}/><div><small>Số dư hiện tại</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong></div></div><div className="sol-wallet-balance-part"><Sparkles size={38}/><div><small>Token tương đương</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")+" Token"}</strong></div></div></div>
         <section className="sol-wallet-denoms"><h2>▣　Chọn mệnh giá nạp tiền</h2><div className="sol-wallet-denom-grid">{[50000,100000,200000,500000,1000000].map(amount=><button key={amount} type="button" className={depositAmount===amount?"chosen":""} onClick={()=>{setDepositAmount(amount);setDepositOrder(null);}}><strong>{money(amount)}</strong><span>≈ {(amount/250).toLocaleString("vi-VN")} Token</span>{depositAmount===amount&&<i>✓</i>}</button>)}</div></section>
-        <section className="sol-wallet-qr-panel"><h2>▣　Quét mã QR để chuyển khoản</h2><div className="sol-wallet-qr-center">{qrAvailable?<img src="/IMG_5346.jpeg" alt="Mã QR chuyển khoản MB Bank" onError={()=>setQrAvailable(false)}/>:<div className="sol-wallet-qr-missing"><span className="sol-wallet-qr-symbol">▦</span><strong>Chưa có ảnh QR thanh toán thật</strong><span>Ảnh QR MB Bank chưa tải được. Vui lòng kiểm tra lại tệp IMG_5346.jpeg trong thư mục public.</span></div>}</div><div className="sol-wallet-bankline"><strong>MB Bank</strong><span>Chủ tài khoản ngân hàng: <b>BUI VAN PHUC</b> · GPT-6.2 Sol</span></div><div className="sol-wallet-transfer"><span>Nội dung chuyển khoản:</span><strong>{depositOrder?.transferCode||"Chưa tạo mã nạp tiền"}</strong><button type="button" onClick={createDepositOrder} disabled={creatingOrder}>{creatingOrder?"Đang tạo…":"Tạo mã nạp tiền"}</button><button type="button" disabled={!depositOrder} onClick={()=>{if(depositOrder){navigator.clipboard?.writeText(depositOrder.transferCode);setNotice("Đã sao chép mã chuyển khoản.");}}}>Sao chép</button>{depositOrder&&<small style={{flexBasis:"100%"}}>Mã hết hạn: {new Date(depositOrder.expiresAt).toLocaleString("vi-VN")}</small>}</div><div className="sol-wallet-amountline"><span>Số tiền cần chuyển</span><strong>{money(depositAmount)}</strong><span>Token dự kiến</span><strong>{(depositAmount/250).toLocaleString("vi-VN")} Token</strong></div></section>
-        <div className="sol-wallet-notice"><strong>ⓘ　Lưu ý quan trọng</strong><ul><li>Chuyển đúng số tiền và chính xác nội dung chuyển khoản hiển thị ở trên.</li><li>Chuyển sai hoặc thiếu nội dung sẽ không được tự động cộng Token; cần liên hệ quản trị viên để đối soát.</li><li>Vui lòng chờ 1–3 phút để giao dịch được ghi nhận sau khi ngân hàng xác nhận. Token chỉ được cộng sau khi giao dịch được xác minh.</li><li>Mỗi lần nạp hãy tạo mã riêng và nhập đúng mã đó khi chuyển khoản. Quét QR NAPAS tĩnh có thể không phát sinh webhook từ SePay; để tự động đối soát, cần kiểm tra loại giao dịch QR với ngân hàng/SePay trước.</li></ul></div><button type="button" className="sol-wallet-cta" onClick={()=>setNotice("Hệ thống sẽ tự ghi nhận khi SePay xác thực giao dịch chuyển khoản khớp mã đơn và số tiền. Nếu chưa được cộng Token, vui lòng liên hệ quản trị viên để đối soát.")}>✓　Kiểm tra giao dịch</button>
+        <section className="sol-wallet-qr-panel"><h2>▣　Quét mã QR để chuyển khoản</h2><div className="sol-wallet-qr-center">{qrAvailable?<img src="/IMG_5346.jpeg" alt="Mã QR chuyển khoản MB Bank" onError={()=>setQrAvailable(false)}/>:<div className="sol-wallet-qr-missing"><span className="sol-wallet-qr-symbol">▦</span><strong>Chưa có ảnh QR thanh toán thật</strong><span>Ảnh QR MB Bank chưa tải được. Vui lòng kiểm tra lại tệp IMG_5346.jpeg trong thư mục public.</span></div>}</div><div className="sol-wallet-bankline"><strong>MB Bank</strong><span>Chủ tài khoản ngân hàng: <b>BUI VAN PHUC</b> · GPT-6.2 Sol</span></div><div className="sol-wallet-transfer"><span>Nội dung chuyển khoản:</span><strong>{depositOrder?.transferCode||"Chưa tạo mã nạp tiền"}</strong><button type="button" onClick={createDepositOrder} disabled={creatingOrder}>{creatingOrder?"Đang tạo…":"Tạo mã nạp tiền"}</button><button type="button" disabled={!depositOrder} onClick={()=>{if(depositOrder){navigator.clipboard?.writeText(depositOrder.transferCode);setNotice("Đã sao chép mã chuyển khoản.");}}}>Sao chép</button>{depositOrder&&<small style={{flexBasis:"100%"}}>Mã hết hạn: {new Date(depositOrder.expiresAt).toLocaleString("vi-VN")}</small>}{depositOrder?.status&&<small style={{flexBasis:"100%"}}>Trạng thái: {depositOrder.status==="paid"?"Đã thanh toán":depositOrder.status==="pending"?"Đang chờ thanh toán":depositOrder.status==="expired"?"Đã hết hạn":"Cần đối soát"}</small>}</div><div className="sol-wallet-amountline"><span>Số tiền cần chuyển</span><strong>{money(depositAmount)}</strong><span>Token dự kiến</span><strong>{(depositAmount/250).toLocaleString("vi-VN")} Token</strong></div></section>
+        <div className="sol-wallet-notice"><strong>ⓘ　Lưu ý quan trọng</strong><ul><li>Chuyển đúng số tiền và chính xác nội dung chuyển khoản hiển thị ở trên.</li><li>Chuyển sai hoặc thiếu nội dung sẽ không được tự động cộng Token; cần liên hệ quản trị viên để đối soát.</li><li>Vui lòng chờ 1–3 phút để giao dịch được ghi nhận sau khi ngân hàng xác nhận. Token chỉ được cộng sau khi giao dịch được xác minh.</li><li>Mỗi lần nạp hãy tạo mã riêng và nhập đúng mã đó khi chuyển khoản. Quét QR NAPAS tĩnh có thể không phát sinh webhook từ SePay; để tự động đối soát, cần kiểm tra loại giao dịch QR với ngân hàng/SePay trước.</li></ul></div><button type="button" className="sol-wallet-cta" onClick={checkDeposit} disabled={!depositOrder||checkingDeposit}>{checkingDeposit?"Đang kiểm tra…":"✓　Kiểm tra giao dịch"}</button>
       </section>}
       {tab==="tokens"&&<div style={panel}><h3 style={{marginTop:0}}>Gói token</h3><p className="sol-muted">Giá và định mức sẽ do quản trị viên cấu hình ở bước tiếp theo.</p></div>}
-      {tab==="history"&&<div style={panel}><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><p className="sol-muted">Chưa có giao dịch nào.</p></div>}
+      {tab==="history"&&<div style={panel}><div className="sol-row"><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><button className="sol-action" onClick={loadWalletSummary} disabled={walletLoading}>{walletLoading?"Đang tải…":"Làm mới"}</button></div>{walletTransactions.length===0?<p className="sol-muted">Chưa có giao dịch nào.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",borderBottom:"1px solid var(--line)"}}><th style={{padding:"10px 6px"}}>Thời gian</th><th style={{padding:"10px 6px"}}>Nội dung</th><th style={{padding:"10px 6px",textAlign:"right"}}>Số tiền</th></tr></thead><tbody>{walletTransactions.map(tx=><tr key={tx.id} style={{borderBottom:"1px solid var(--line)"}}><td style={{padding:"11px 6px",whiteSpace:"nowrap"}}>{new Date(tx.createdAt).toLocaleString("vi-VN")}</td><td style={{padding:"11px 6px"}}>{tx.description|| (tx.type==="deposit"?"Nạp tiền":"Giao dịch")}</td><td style={{padding:"11px 6px",textAlign:"right",whiteSpace:"nowrap",fontWeight:700,color:tx.type==="deposit"?"#10a37f":"var(--text)"}}>{tx.type==="deposit"?"+":"−"}{money(Math.abs(tx.amountVnd))}</td></tr>)}</tbody></table></div>}</div>}
       {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ hỗ trợ</h3><p className="sol-muted">Kênh hỗ trợ sẽ được cấu hình sau.</p></div>}
       {notice&&<p className="sol-muted" style={{fontSize:12,marginTop:14}}>{notice}</p>}
       <p className="sol-muted" style={{fontSize:11,marginTop:20}}>© GPT-6.2 Sol · Quản lý tài khoản và dịch vụ AI.</p>
