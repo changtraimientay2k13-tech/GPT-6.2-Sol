@@ -32,8 +32,7 @@ export default function AuthCallback() {
       }
 
       // Support both Supabase PKCE callbacks (?code=...) and implicit callbacks
-      // (#access_token=...&refresh_token=...). Never trust a return URL here:
-      // successful member login must always open Video AI Studio.
+      // (#access_token=...&refresh_token=...). Return only to a safe same-origin path.
       const code = params.get("code");
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -61,7 +60,9 @@ export default function AuthCallback() {
           return;
         }
         if (data.session) {
-          if (active) window.location.replace("/video-studio/");
+          const requestedNext = params.get("next") || "/portal/";
+          const safeNext = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/portal/";
+          if (active) window.location.replace(safeNext);
           return;
         }
         await new Promise((resolve) => window.setTimeout(resolve, 250));
