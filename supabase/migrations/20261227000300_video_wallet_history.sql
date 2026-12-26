@@ -27,7 +27,7 @@ begin
   select * into v_job from public.video_jobs where request_key=p_request_key;
   if found then
     if v_job.user_id <> p_user_id then return jsonb_build_object('status','conflict'); end if;
-    return jsonb_build_object('status','duplicate','job_id',v_job.id,'token_cost',v_job.token_cost);
+    return jsonb_build_object('status','duplicate','job_id',v_job.id,'provider_job_id',v_job.provider_job_id,'job_status',v_job.status,'token_cost',v_job.token_cost);
   end if;
   select * into v_wallet from public.wallets where user_id=p_user_id for update;
   if not found then return jsonb_build_object('status','no_wallet'); end if;
