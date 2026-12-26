@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings } from "lucide-react";
+import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -14,6 +14,7 @@ export default function MemberPortal() {
   const [dark,setDark]=useState(false);
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
+  const [showAuthForm,setShowAuthForm]=useState(false);
   const [auth,setAuth]=useState<"login"|"register">("login");
   const [session,setSession]=useState<Session|null>(null);
   const [email,setEmail]=useState("");
@@ -85,6 +86,29 @@ export default function MemberPortal() {
 
   return <main className={dark?"sol-portal dark":"sol-portal"} style={{"--accent":"#10a37f"} as CSSProperties}>
     <style>{`
+      .sol-login-page{min-height:100dvh;overflow:auto;background:radial-gradient(ellipse at 85% 0%,#142d74 0%,transparent 38%),linear-gradient(155deg,#06122f 0%,#080f27 55%,#090d20 100%);color:#f7f9ff;padding:calc(28px + env(safe-area-inset-top)) 22px calc(36px + env(safe-area-inset-bottom));position:relative;isolation:isolate}
+      .sol-login-page:before{content:"";position:absolute;inset:auto -12% -7% -12%;height:22%;background:linear-gradient(100deg,#063eac,#08b9e8 42%,#713cff 78%,#152d89);filter:blur(34px);opacity:.38;z-index:-1}
+      .sol-login-inner{width:min(100%,520px);margin:0 auto}
+      .sol-login-close{width:40px;height:40px;border:0;background:transparent;color:#f5f7ff;font-size:32px;line-height:1;margin:0 0 24px -8px}
+      .sol-login-brand{display:flex;align-items:center;gap:18px;margin:0 auto 16px}
+      .sol-login-mark{width:86px;height:86px;flex:none;display:grid;place-items:center;border-radius:26px;background:linear-gradient(135deg,#00d5f4,#315cff 52%,#d32bfa);box-shadow:0 12px 36px #244fff55;color:white}
+      .sol-login-brand h1{font-size:clamp(29px,7vw,43px);line-height:1.02;letter-spacing:-1.5px;margin:0;font-weight:850}
+      .sol-login-brand h1 span{display:block;margin-top:8px;font-size:clamp(20px,5.4vw,31px);letter-spacing:-.7px;background:linear-gradient(90deg,#08d6f2,#a34bff);background-clip:text;-webkit-background-clip:text;color:transparent;white-space:nowrap}
+      .sol-login-tagline{text-align:center;font-size:15px;font-weight:600;color:#e0e8ff;margin:16px 0 36px}
+      .sol-login-accent{height:3px;width:55%;margin:-23px auto 35px;border-radius:50%;background:linear-gradient(90deg,transparent,#087cff,#9a38ff,transparent);transform:rotate(-5deg)}
+      .sol-login-card{border:1.5px solid #248eff;border-radius:24px;padding:20px;background:linear-gradient(145deg,#101d3bdf,#0d1531f2);box-shadow:0 0 0 1px #713cff88,0 12px 34px #174dff33}
+      .sol-login-card-head{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+      .sol-login-user{width:70px;height:70px;flex:none;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#08b9f5,#155be9);color:white}
+      .sol-login-card-head strong{font-size:19px;display:block;margin-bottom:7px}
+      .sol-login-card-head span{font-size:14px;line-height:1.55;color:#c8d5f3}
+      .sol-login-cta{width:100%;min-height:58px;border:0;border-radius:19px;background:linear-gradient(100deg,#06bce9,#2359ff 55%,#bd32f5);color:white;font-size:18px;font-weight:800;box-shadow:0 8px 24px #225bff33}
+      .sol-login-fields{margin-top:22px;padding-top:20px;border-top:1px solid #34476d}
+      .sol-login-fields label{display:block;color:#e8efff;font-size:13px;font-weight:650}
+      .sol-login-fields .sol-input{background:#0b1530;border-color:#34476d;color:#fff}
+      .sol-login-fields .sol-action{background:#111e3b;color:#eaf0ff;border-color:#34476d}
+      .sol-login-fields button[style*="background: none"]{color:#65cfff!important}
+      @media(max-width:480px){.sol-login-page{padding-left:20px;padding-right:20px}.sol-login-brand{gap:13px}.sol-login-mark{width:72px;height:72px;border-radius:22px}.sol-login-card{padding:17px}.sol-login-user{width:60px;height:60px}.sol-login-card-head strong{font-size:17px}.sol-login-card-head span{font-size:13px}}
+
       .sol-portal{--bg:#f5f7f8;--card:#fff;--text:#17212b;--muted:#718096;--line:#e5eaf0;--soft:#edf7f4;background:var(--bg);color:var(--text);min-height:100dvh;height:100dvh;overflow-y:auto;font-family:Inter,Arial,sans-serif}
       .sol-portal.dark{--bg:#101817;--card:#182321;--text:#e8f0ed;--muted:#9aaba5;--line:#2b3a36;--soft:#203a33}
       .sol-wrap{max-width:1120px;margin:auto;padding:24px 22px 60px}.sol-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
@@ -101,16 +125,23 @@ export default function MemberPortal() {
       <header className="sol-head"><div className="sol-row" style={{gap:10}}><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={21}/></button><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div></div>
         <div className="sol-row sol-head-right"><div className="sol-theme" aria-label="Chế độ giao diện">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)} title={label}><I size={17}/><span style={{fontSize:11,marginLeft:4}}>{label}</span></button>)}</div>{logged&&<button className="sol-action" onClick={logout}><LogOut size={15} style={{verticalAlign:"middle",marginRight:6}}/>Đăng xuất</button>}</div>
       </header>
-      {!logged?<section className="sol-auth"><div style={{textAlign:"center",marginBottom:22}}><div className="sol-mark" style={{margin:"0 auto 12px"}}><ShieldCheck/></div><h1 style={{fontSize:25,margin:"0 0 7px"}}>{resetMode?"Đặt lại mật khẩu":auth==="login"?"Chào mừng trở lại":"Tạo tài khoản Sol"}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>Đăng nhập để tiếp tục vào Video AI Studio và quản lý tài khoản của bạn</p></div>
-        {!resetMode&&<div className="sol-row" style={{background:"var(--bg)",padding:4,borderRadius:11,marginBottom:18}}><button className="sol-action" style={{flex:1,background:auth==="login"?"var(--card)":"transparent"}} onClick={()=>{setAuth("login");setNotice("");}}>Đăng nhập</button><button className="sol-action" style={{flex:1,background:auth==="register"?"var(--card)":"transparent"}} onClick={()=>{setAuth("register");setNotice("");}}>Đăng ký</button></div>}
-        <label>Email</label><input className="sol-input" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/>
-        {!resetMode&&<><label>Mật khẩu</label><input className="sol-input" type="password" autoComplete={auth==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nhập mật khẩu"/>{auth==="register"&&<><label>Nhập lại mật khẩu</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Nhập lại mật khẩu"/></>}</>}
-        <button style={{...btn,width:"100%",opacity:busy?0.65:1}} disabled={busy} onClick={resetMode?resetPassword:submitAuth}>{busy?"Đang xử lý…":resetMode?"Gửi liên kết đặt lại mật khẩu":auth==="login"?"Đăng nhập":"Tạo tài khoản"}</button>
-        {!resetMode&&<button className="sol-action" style={{width:"100%",marginTop:10}} disabled={busy} onClick={googleLogin}>Tiếp tục với Google</button>}
-        <div className="sol-row" style={{marginTop:14}}>{resetMode?<button style={{border:0,background:"none",color:"#0d9474"}} onClick={()=>{setResetMode(false);setNotice("");}}>Quay lại đăng nhập</button>:<button style={{border:0,background:"none",color:"#0d9474"}} onClick={()=>{setResetMode(true);setNotice("");}}>Quên mật khẩu?</button>}<span className="sol-muted" style={{fontSize:11}}>Kết nối bảo mật</span></div>
-        {notice&&<p className="sol-muted" style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere"}}>{notice}</p>}
-      </section>:
-      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setTab(id);setDrawerOpen(false);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
+      {!logged?<section className="sol-login-page"><div className="sol-login-inner">
+        <button type="button" className="sol-login-close" aria-label="Quay lại" onClick={()=>window.location.assign("/")}>×</button>
+        <div className="sol-login-brand"><div className="sol-login-mark"><Clapperboard size={48}/></div><h1>GPT-6.2<span>VIDEO AI STUDIO</span></h1></div>
+        <p className="sol-login-tagline">Tạo video đỉnh cao - Không giới hạn sáng tạo!</p><div className="sol-login-accent"/>
+        <section className="sol-login-card">
+          <div className="sol-login-card-head"><div className="sol-login-user"><UserRound size={38}/></div><div><strong>Đăng nhập để sử dụng</strong><span>Trải nghiệm đầy đủ tính năng<br/>Video AI Studio</span></div></div>
+          {!showAuthForm?<button type="button" className="sol-login-cta" onClick={()=>setShowAuthForm(true)}>↪　Đăng nhập</button>:<div className="sol-login-fields">
+            {!resetMode&&<div className="sol-row" style={{background:"#0a1530",padding:4,borderRadius:11,marginBottom:18}}><button className="sol-action" style={{flex:1,background:auth==="login"?"#1b2a4b":"transparent"}} onClick={()=>{setAuth("login");setNotice("");}}>Đăng nhập</button><button className="sol-action" style={{flex:1,background:auth==="register"?"#1b2a4b":"transparent"}} onClick={()=>{setAuth("register");setNotice("");}}>Đăng ký</button></div>}
+            <label>Email</label><input className="sol-input" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com"/>
+            {!resetMode&&<><label>Mật khẩu</label><input className="sol-input" type="password" autoComplete={auth==="register"?"new-password":"current-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Nhập mật khẩu"/>{auth==="register"&&<><label>Nhập lại mật khẩu</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Nhập lại mật khẩu"/></>}</>}
+            <button className="sol-login-cta" disabled={busy} onClick={resetMode?resetPassword:submitAuth}>{busy?"Đang xử lý…":resetMode?"Gửi liên kết đặt lại mật khẩu":auth==="login"?"Đăng nhập":"Tạo tài khoản"}</button>
+            {!resetMode&&<button className="sol-action" style={{width:"100%",marginTop:10}} disabled={busy} onClick={googleLogin}>Tiếp tục với Google</button>}
+            <div className="sol-row" style={{marginTop:14}}>{resetMode?<button style={{border:0,background:"none",color:"#65cfff"}} onClick={()=>{setResetMode(false);setNotice("");}}>Quay lại đăng nhập</button>:<button style={{border:0,background:"none",color:"#65cfff"}} onClick={()=>{setResetMode(true);setNotice("");}}>Quên mật khẩu?</button>}<span style={{fontSize:11,color:"#9fb1d5"}}>Kết nối bảo mật</span></div>
+            {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
+          </div>}
+        </section>
+      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setTab(id);setDrawerOpen(false);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
       <section style={{minWidth:0}}><div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>
       {tab==="studio"&&<section style={{...panel,minHeight:260,display:"grid",placeContent:"center",textAlign:"center",gap:12}}><div style={{display:"grid",placeItems:"center",margin:"0 auto",width:54,height:54,borderRadius:16,background:"#123d33",color:"#70d7b7"}}><Clapperboard size={27}/></div><h2 style={{margin:0}}>Video AI Studio</h2><p className="sol-muted" style={{margin:0}}>Mở không gian tạo video riêng, không nhúng vào giao diện chat GPT.</p><a href="/video-studio/" style={{...btn,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}> <Clapperboard size={17}/> Mở Video AI Studio</a></section>}
       {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt giao diện</h3><p className="sol-muted">Chọn chế độ hiển thị cho ứng dụng.</p><div className="sol-theme">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)}><I size={17}/><span style={{fontSize:12,marginLeft:5}}>{label}</span></button>)}</div></div>}
