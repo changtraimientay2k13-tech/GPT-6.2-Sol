@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "../../../lib/supabase/client";
 import { ArrowLeft, Camera, CheckCircle2, Loader2, LockKeyhole, Save, UserRound } from "lucide-react";
@@ -152,20 +153,20 @@ export default function MemberProfilePage() {
   );
 }
 
-const shell: React.CSSProperties = { minHeight:"100dvh", background:"#091318", color:"#f2fbff", display:"grid", placeItems:"center", padding:"24px 16px", fontFamily:"Arial,sans-serif" };
-const card: React.CSSProperties = { width:"min(100%,520px)", background:"linear-gradient(145deg,#0D1F33,#091827)", border:"1px solid rgba(20,241,229,.45)", borderRadius:22, padding:24, boxShadow:"0 12px 40px #0005" };
-const back: React.CSSProperties = { display:"inline-flex",alignItems:"center",gap:8,background:"transparent",border:0,color:"#b8dbe5",padding:"4px 0 18px",cursor:"pointer" };
-const brand: React.CSSProperties = { display:"flex",alignItems:"center",gap:13,marginBottom:22 };
-const mark: React.CSSProperties = { width:48,height:48,borderRadius:15,display:"grid",placeItems:"center",background:"linear-gradient(135deg,#1BF2F2,#22C3D6)",color:"#041820" };
-const label: React.CSSProperties = { display:"block",fontSize:13,fontWeight:700,margin:"17px 0 7px",color:"#dffaff" };
-const input: React.CSSProperties = { width:"100%",padding:"13px 14px",borderRadius:11,border:"1px solid rgba(20,241,229,.32)",background:"#091318",color:"#f2fbff",outline:"none",boxSizing:"border-box" };
-const avatarRow: React.CSSProperties = { display:"flex",alignItems:"center",gap:15,margin:"10px 0 20px" };
-const avatar: React.CSSProperties = { width:76,height:76,borderRadius:"50%",overflow:"hidden",display:"grid",placeItems:"center",background:"#123452",color:"#14F1E5",border:"1px solid rgba(20,241,229,.4)" };
-const upload: React.CSSProperties = { display:"inline-flex",alignItems:"center",gap:8,padding:"11px 14px",borderRadius:10,border:"1px solid rgba(20,241,229,.35)",color:"#dffaff",cursor:"pointer" };
-const primary: React.CSSProperties = { width:"100%",display:"flex",justifyContent:"center",alignItems:"center",gap:9,padding:14,border:0,borderRadius:12,background:"linear-gradient(100deg,#1BF2F2,#22C3D6)",color:"#041820",fontWeight:800,cursor:"pointer" };
-const secondary: React.CSSProperties = { padding:"12px 15px",border:0,borderRadius:10,background:"#123452",color:"#eafaff",fontWeight:700 };
-const noticeBox: React.CSSProperties = { display:"flex",gap:9,alignItems:"center",padding:12,borderRadius:11,background:"#103b42",color:"#bdfaff",fontSize:13,marginBottom:12 };
-const passwordBox: React.CSSProperties = { borderTop:"1px solid rgba(20,241,229,.2)",marginTop:24,paddingTop:18 };
-const sectionTitle: React.CSSProperties = { display:"flex",alignItems:"center",gap:8,fontSize:17,margin:"0 0 8px" };
-const errorText: React.CSSProperties = { color:"#ff9a9a",fontSize:13,overflowWrap:"anywhere" };
-const successText: React.CSSProperties = { color:"#78e9bf",fontSize:13 };
+const shell: CSSProperties = { minHeight:"100dvh", background:"#091318", color:"#f2fbff", display:"grid", placeItems:"center", padding:"24px 16px", fontFamily:"Arial,sans-serif" };
+const card: CSSProperties = { width:"min(100%,520px)", background:"linear-gradient(145deg,#0D1F33,#091827)", border:"1px solid rgba(20,241,229,.45)", borderRadius:22, padding:24, boxShadow:"0 12px 40px #0005" };
+const back: CSSProperties = { display:"inline-flex",alignItems:"center",gap:8,background:"transparent",border:0,color:"#b8dbe5",padding:"4px 0 18px",cursor:"pointer" };
+const brand: CSSProperties = { display:"flex",alignItems:"center",gap:13,marginBottom:22 };
+const mark: CSSProperties = { width:48,height:48,borderRadius:15,display:"grid",placeItems:"center",background:"linear-gradient(135deg,#1BF2F2,#22C3D6)",color:"#041820" };
+const label: CSSProperties = { display:"block",fontSize:13,fontWeight:700,margin:"17px 0 7px",color:"#dffaff" };
+const input: CSSProperties = { width:"100%",padding:"13px 14px",borderRadius:11,border:"1px solid rgba(20,241,229,.32)",background:"#091318",color:"#f2fbff",outline:"none",boxSizing:"border-box" };
+const avatarRow: CSSProperties = { display:"flex",alignItems:"center",gap:15,margin:"10px 0 20px" };
+const avatar: CSSProperties = { width:76,height:76,borderRadius:"50%",overflow:"hidden",display:"grid",placeItems:"center",background:"#123452",color:"#14F1E5",border:"1px solid rgba(20,241,229,.4)" };
+const upload: CSSProperties = { display:"inline-flex",alignItems:"center",gap:8,padding:"11px 14px",borderRadius:10,border:"1px solid rgba(20,241,229,.35)",color:"#dffaff",cursor:"pointer" };
+const primary: CSSProperties = { width:"100%",display:"flex",justifyContent:"center",alignItems:"center",gap:9,padding:14,border:0,borderRadius:12,background:"linear-gradient(100deg,#1BF2F2,#22C3D6)",color:"#041820",fontWeight:800,cursor:"pointer" };
+const secondary: CSSProperties = { padding:"12px 15px",border:0,borderRadius:10,background:"#123452",color:"#eafaff",fontWeight:700 };
+const noticeBox: CSSProperties = { display:"flex",gap:9,alignItems:"center",padding:12,borderRadius:11,background:"#103b42",color:"#bdfaff",fontSize:13,marginBottom:12 };
+const passwordBox: CSSProperties = { borderTop:"1px solid rgba(20,241,229,.2)",marginTop:24,paddingTop:18 };
+const sectionTitle: CSSProperties = { display:"flex",alignItems:"center",gap:8,fontSize:17,margin:"0 0 8px" };
+const errorText: CSSProperties = { color:"#ff9a9a",fontSize:13,overflowWrap:"anywhere" };
+const successText: CSSProperties = { color:"#78e9bf",fontSize:13 };
