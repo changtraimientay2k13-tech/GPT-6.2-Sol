@@ -65,7 +65,7 @@ export async function POST(request: NextRequest) {
 
   if (!Number.isSafeInteger(transactionId) || transactionId <= 0 ||
       !Number.isSafeInteger(amount) || amount <= 0 ||
-      !accountNumber || !content) {
+      !accountNumber) {
     return jsonError("Thiếu dữ liệu giao dịch bắt buộc.", 400);
   }
 
@@ -73,19 +73,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, ignored: true });
   }
 
-  // The transfer memo must contain one complete order code; generic/static QR memos are not credited.
+  // Keep every incoming transfer for admin reconciliation. Only a single valid
+  // order code can be matched automatically; missing/incorrect memos stay unmatched.
   const matches = content.toUpperCase().match(/\bSOL[A-F0-9]{12}\b/g) || [];
   const uniqueCodes = [...new Set(matches)];
-  if (uniqueCodes.length !== 1) {
-    return NextResponse.json({ success: true, ignored: true, reason: "No unique deposit code." });
-  }
+  const transferCode = uniqueCodes.length === 1 ? uniqueCodes[0] : null;
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const { data, error } = await admin.rpc("process_sepay_deposit", {
     p_sepay_transaction_id: transactionId,
-    p_transfer_code: uniqueCodes[0],
+    p_transfer_code: transferCode,
     p_amount_vnd: amount,
     p_account_number: accountNumber,
     p_transfer_type: transferType,
