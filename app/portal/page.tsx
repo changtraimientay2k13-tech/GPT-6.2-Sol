@@ -62,6 +62,10 @@ export default function MemberPortal() {
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);});
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
+  useEffect(()=>{
+    if(!session?.access_token || !["wallet","history","overview"].includes(tab))return;
+    void loadWalletSummary();
+  },[session?.access_token,tab]);
   const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
   const submitAuth=async()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase. Kiểm tra biến môi trường trên Vercel.");return;}
