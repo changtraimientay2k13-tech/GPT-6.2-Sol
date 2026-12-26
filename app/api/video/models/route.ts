@@ -22,7 +22,7 @@ const PRICE_VND: Record<string, number> = {
   "wan 3.0 video prime": 65450,
   "veo 3.1": 93450,
 };
-const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const normalize = (value: string) => value.toLowerCase().replace(/([a-z])([0-9])/g, "$1 $2").replace(/([0-9])([a-z])/g, "$1 $2").replace(/[^a-z0-9]+/g, " ").trim();
 function priceFor(id: string): number | null {
   const normalized = normalize(id);
   const match = Object.entries(PRICE_VND).sort((a, b) => b[0].length - a[0].length).find(([name]) => normalized === normalize(name) || normalized.includes(normalize(name)));
