@@ -79,7 +79,7 @@ export default function MemberProfilePage() {
     if (!name) { setError("Vui lòng nhập tên hiển thị."); return; }
     if (setup && !avatarFile && !avatarUrl) { setError("Vui lòng chọn ảnh đại diện riêng."); return; }
 
-    const withTimeout = async <T,>(task: Promise<T>, label: string): Promise<T> => {
+    const withTimeout = async <T,>(task: PromiseLike<T>, label: string): Promise<T> => {
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         return await Promise.race([
