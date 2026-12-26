@@ -131,6 +131,26 @@ export default function MemberPortal() {
       .sol-muted{color:var(--muted)}.sol-row{display:flex;align-items:center;justify-content:space-between;gap:12px}.sol-theme{display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px}.sol-theme button{border:0;background:transparent;color:var(--muted);padding:8px;border-radius:8px}.sol-theme button.selected{background:var(--soft);color:#0d9474}
       .sol-auth{max-width:440px;margin:5vh auto;padding:28px;background:var(--card);border:1px solid var(--line);border-radius:20px}.sol-action{border:1px solid var(--line);background:var(--card);color:var(--text);padding:11px 14px;border-radius:10px;font-weight:650}
       @media(max-width:760px){.sol-wrap{padding:14px 12px calc(30px + env(safe-area-inset-bottom))}.sol-cardgrid{grid-template-columns:1fr}.sol-head{align-items:center;flex-wrap:nowrap}.sol-head-right{width:auto;justify-content:flex-end}.sol-stat strong{font-size:21px}}
+      /* Approved Giao diện 1 palette: emerald, not blue/purple. */
+      .sol-login-page{background:radial-gradient(ellipse at 85% 0%,rgba(16,163,127,.22),transparent 40%),linear-gradient(155deg,#071b15 0%,#08120f 58%,#050b09 100%)!important;color:#effff8}
+      .sol-login-page:before{background:linear-gradient(100deg,#075b45,#10a37f 48%,#1ac79a)!important;opacity:.24!important}
+      .sol-login-mark{background:linear-gradient(135deg,#087e63,#10a37f 58%,#35d6a7)!important;box-shadow:0 12px 36px #087e6344!important}
+      .sol-login-brand h1 span{background:linear-gradient(90deg,#5be0b4,#a4f4d5)!important;background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important}
+      .sol-login-accent{background:linear-gradient(90deg,transparent,#087e63,#36d6a8,transparent)!important}
+      .sol-login-card{border:1px solid #286451!important;background:linear-gradient(145deg,#10251edb,#0a1712f5)!important;box-shadow:0 0 0 1px #0e493777,0 12px 34px #001b1233!important}
+      .sol-login-user{background:linear-gradient(145deg,#0a9c78,#08765b)!important}
+      .sol-login-cta{background:linear-gradient(100deg,#087e63,#0da77d 58%,#20c391)!important;box-shadow:0 8px 24px #087e6333!important}
+      .sol-login-fields{border-top-color:#285044!important}
+      .sol-login-fields label{color:#d9f8eb!important}
+      .sol-login-fields .sol-input{background:#091711!important;border-color:#315447!important;color:#f2fff9!important}
+      .sol-login-fields .sol-action{background:#13271f!important;border-color:#315447!important;color:#e8fff5!important}
+      .sol-login-fields .sol-row:first-child{background:#0b1b14!important}
+      .sol-login-fields .sol-row:first-child button[style*="background"]{background:#174333!important;color:#dffff1!important}
+      .sol-login-fields button[style*="background: none"]{color:#72e4bb!important}
+      .sol-login-card-head span{color:#c1dfd2!important}
+      .sol-login-tagline{color:#d7f5e8!important}
+      .sol-login-close{color:#eafff4!important}
+      .sol-login-fields p{color:#d5f5e6!important}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
