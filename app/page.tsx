@@ -318,7 +318,7 @@ export default function Home() {
         .filter(({ item }) => item.role === "user")
         .at(-1)?.idx ?? -1;
 
-    const startIdx = Math.max(0, msgs.length - 10);
+    const startIdx = Math.max(0, msgs.length - 20);
     return msgs.slice(startIdx).map((m, idx) => {
       const globalIdx = startIdx + idx;
       const allowImages = globalIdx === lastUserIndex;
