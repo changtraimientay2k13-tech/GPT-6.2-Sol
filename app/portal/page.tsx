@@ -41,10 +41,14 @@ export default function MemberPortal() {
     return()=>media.removeEventListener("change",listener);
   },[]);
   useEffect(()=>{
+    const requestedTab=new URLSearchParams(window.location.search).get("tab");
+    if(requestedTab && ["studio","overview","activate","wallet","tokens","history","support","settings"].includes(requestedTab)) setTab(requestedTab);
+  },[]);
+  useEffect(()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
     let alive=true;
-    supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session);if(data.session)window.location.replace("/video-studio/");}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);if(nextSession)window.location.replace("/video-studio/");});
+    supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session);}});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);});
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
@@ -56,14 +60,14 @@ export default function MemberPortal() {
     setBusy(true);setNotice("");
     try{
       if(auth==="register"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/auth/callback?next=%2Fvideo-studio%2F"}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/")}});
         if(error)throw error;
         if(data.session)setNotice("Đăng ký thành công. Tài khoản đã đăng nhập.");
         else setNotice("Đã tạo tài khoản. Anh kiểm tra email để xác nhận rồi quay lại đăng nhập nhé.");
       }else{
         const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
         if(error)throw error;
-        setNotice("Đăng nhập thành công.");window.location.replace("/video-studio/");
+        setNotice("Đăng nhập thành công.");
       }
     }catch(e){setNotice(e instanceof Error?e.message:"Có lỗi xảy ra, vui lòng thử lại.");}
     finally{setBusy(false);}
@@ -75,7 +79,7 @@ export default function MemberPortal() {
     try{
       const {data,error}=await supabase.auth.signInWithOAuth({
         provider:"google",
-        options:{redirectTo:window.location.origin+"/auth/callback?next=%2Fvideo-studio%2F",queryParams:{access_type:"offline",prompt:"select_account"}}
+        options:{redirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"),queryParams:{access_type:"offline",prompt:"select_account"}}
       });
       if(error)throw error;
       if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
