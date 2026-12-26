@@ -1133,3 +1133,80 @@ button {
 .guest-user-icon{color:#a9f5d4!important;background:linear-gradient(145deg,#176d50,#123b2b)!important;border-color:rgba(121,220,175,.38)!important}
 .guest-login-button{background:linear-gradient(100deg,#087e63,#10a37f)!important;box-shadow:0 8px 23px rgba(16,163,127,.25)!important}
 .guest-drawer-footer strong svg,.guest-heart{color:#75dcb5!important}
+
+
+/* Giao diện 1 — two-color system: emerald green is the primary color;
+   neon turquoise is a separate accent only. Layout and component order unchanged. */
+:root{
+  --sol-emerald:#006b3c;
+  --sol-emerald-deep:#003d27;
+  --sol-emerald-dark:#020d08;
+  --sol-neon-turquoise:#00f5c4;
+}
+.studio-page{
+  background:
+    radial-gradient(ellipse at 50% 14%,rgba(0,107,60,.28),transparent 40%),
+    radial-gradient(ellipse at 10% 62%,rgba(0,61,39,.24),transparent 36%),
+    linear-gradient(160deg,#020d08 0%,#041b10 54%,#020a06 100%)!important;
+}
+.studio-header{
+  background:linear-gradient(90deg,#03150c 0%,#064a2d 100%)!important;
+  border-bottom:1px solid rgba(0,245,196,.34)!important;
+}
+.studio-hero-art{
+  background:radial-gradient(ellipse at center,rgba(0,245,196,.16),transparent 58%),linear-gradient(110deg,#032414,#006b3c 50%,#032414)!important;
+  border-color:rgba(0,245,196,.4)!important;
+}
+.studio-hero-art:before,.studio-hero-art:after{border-color:rgba(0,245,196,.28)!important}
+.studio-play-orb{
+  border-color:var(--sol-neon-turquoise)!important;
+  color:#baffef!important;
+  background:rgba(0,107,60,.28)!important;
+  box-shadow:0 0 20px rgba(0,245,196,.3),inset 0 0 18px rgba(0,245,196,.12)!important;
+}
+.studio-film-ribbon{color:var(--sol-neon-turquoise)!important}
+.studio-intro h1 span{color:var(--sol-neon-turquoise)!important;text-shadow:0 0 18px rgba(0,245,196,.3)!important}
+.studio-card{
+  border-color:rgba(0,245,196,.28)!important;
+  background:linear-gradient(155deg,#082c1b,#04170d)!important;
+}
+.studio-style-card{border-color:#17613d!important;background:#082617!important}
+.studio-style-card.selected{
+  border-color:var(--sol-neon-turquoise)!important;
+  box-shadow:0 0 0 2px rgba(0,245,196,.14),0 0 17px rgba(0,245,196,.24)!important;
+}
+.studio-create{
+  background:linear-gradient(100deg,#005b34 0%,#007a45 100%)!important;
+  color:#effff8!important;
+  border:1px solid rgba(0,245,196,.55)!important;
+}
+.studio-account-drawer{
+  background:linear-gradient(165deg,#07351f 0%,#041b10 58%,#020d08 100%)!important;
+  border-right:1px solid rgba(0,245,196,.32)!important;
+}
+.studio-profile-centered .studio-profile-avatar{
+  background:linear-gradient(145deg,#007a45,#003d27)!important;
+  border-color:rgba(0,245,196,.48)!important;
+  box-shadow:0 0 18px rgba(0,245,196,.18)!important;
+}
+.studio-token-balance{
+  background:linear-gradient(100deg,#005b34,#007a45)!important;
+  border:1px solid var(--sol-neon-turquoise)!important;
+  color:#eafff8!important;
+}
+.studio-token-balance svg{color:var(--sol-neon-turquoise)!important;fill:none!important}
+.studio-account-nav a{border-bottom:1px solid rgba(0,245,196,.13)!important;color:#e8fff3!important}
+.studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:var(--sol-neon-turquoise)!important}
+.studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(0,245,196,.09)!important}
+.guest-drawer{
+  background:radial-gradient(ellipse at 50% -8%,rgba(0,107,60,.3),transparent 42%),linear-gradient(160deg,#03170d 0%,#041b10 56%,#020a06 100%)!important;
+  border-right:1px solid rgba(0,245,196,.34)!important;
+}
+.guest-drawer:before,.guest-drawer:after{background:linear-gradient(90deg,transparent,#006b3c,var(--sol-neon-turquoise),transparent)!important}
+.guest-brand-mark{background:linear-gradient(140deg,#005b34,#007a45)!important;box-shadow:0 8px 28px rgba(0,107,60,.35)!important}
+.guest-brand span{color:var(--sol-neon-turquoise)!important;text-shadow:0 0 13px rgba(0,245,196,.3)!important}
+.guest-divider{background:linear-gradient(90deg,transparent,#006b3c,var(--sol-neon-turquoise),transparent)!important}
+.guest-login-card{border-color:rgba(0,245,196,.28)!important;background:linear-gradient(145deg,rgba(7,53,31,.82),rgba(3,23,13,.94))!important}
+.guest-user-icon{color:#baffef!important;background:linear-gradient(145deg,#006b3c,#003d27)!important;border-color:rgba(0,245,196,.42)!important}
+.guest-login-button{background:linear-gradient(100deg,#005b34,#007a45)!important;border:1px solid rgba(0,245,196,.45)!important;box-shadow:0 8px 23px rgba(0,107,60,.3)!important}
+.guest-drawer-footer strong svg,.guest-heart{color:var(--sol-neon-turquoise)!important}
