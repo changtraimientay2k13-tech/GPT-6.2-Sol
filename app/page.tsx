@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
+import { getSupabaseBrowserClient } from "../lib/supabase/client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -21,6 +21,11 @@ import {
   Paperclip,
   X,
   FileText,
+  Menu,
+  Clapperboard,
+  ChevronRight,
+  LogIn,
+  UserRound,
 } from "lucide-react";
 
 type Attachment = {
@@ -143,12 +148,25 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [topMenuOpen, setTopMenuOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    let alive = true;
+    let unsubscribe: (() => void) | undefined;
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      supabase.auth.getSession().then(({ data }) => {
+        if (alive && data.session) window.location.replace("/video-studio/");
+      });
+      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) window.location.replace("/video-studio/");
+      });
+      unsubscribe = () => listener.subscription.unsubscribe();
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -172,6 +190,7 @@ export default function Home() {
       }
     } catch {}
     setReady(true);
+    return () => { alive = false; unsubscribe?.(); };
   }, []);
 
   useEffect(() => {
@@ -299,7 +318,7 @@ export default function Home() {
         .filter(({ item }) => item.role === "user")
         .at(-1)?.idx ?? -1;
 
-    const startIdx = Math.max(0, msgs.length - 10);
+    const startIdx = Math.max(0, msgs.length - 20);
     return msgs.slice(startIdx).map((m, idx) => {
       const globalIdx = startIdx + idx;
       const allowImages = globalIdx === lastUserIndex;
@@ -572,10 +591,8 @@ export default function Home() {
         </div>
 
         <button type="button" className="new-chat" onClick={newChat}>
-          <Plus size={18} /> Cuộc trò chuyện mới
+          <Plus size={18} /> Mới
         </button>
-
-        <Link className="video-studio-link" href="/video-studio"><Sparkles size={17} /> Video AI Studio</Link>
 
         <div className="history-label">Gần đây</div>
         <div className="chat-list">
@@ -637,20 +654,33 @@ export default function Home() {
         </div>
       </aside>
 
+      {topMenuOpen && (
+        <>
+          <button type="button" className="guest-drawer-backdrop" aria-label="Đóng menu" onClick={() => setTopMenuOpen(false)} />
+          <aside className="guest-drawer" aria-label="Menu GPT-6.2 Video AI Studio">
+            <button type="button" className="guest-drawer-close" aria-label="Đóng menu" onClick={() => setTopMenuOpen(false)}><X size={21}/></button>
+            <div className="guest-brand"><div className="guest-brand-mark"><Clapperboard size={25}/></div><div><strong>GPT-6.2</strong><span>VIDEO AI STUDIO</span></div></div>
+            <p className="guest-tagline">Tạo video đỉnh cao - Không giới hạn sáng tạo!</p>
+            <div className="guest-divider"/>
+            <section className="guest-login-card">
+              <div className="guest-login-heading"><div className="guest-user-icon"><UserRound size={29}/></div><div><strong>Đăng nhập để sử dụng</strong><span>Trải nghiệm đầy đủ tính năng Video AI Studio</span></div></div>
+              <button type="button" className="guest-login-button" onClick={() => window.location.assign("/portal/")}><LogIn size={18}/> Đăng nhập <ChevronRight size={18}/></button>
+            </section>
+            <div className="guest-drawer-footer"><strong><Sparkles size={17}/> GPT-6.2 Sol</strong><span>Sáng tạo không giới hạn <span className="guest-heart">♥</span></span></div>
+          </aside>
+        </>
+      )}
       <section className="main-panel">
         <header className="topbar">
           <div className="top-left">
             <button
               type="button"
               className="icon-btn"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              aria-label="Bật tắt thanh bên"
+              onClick={() => setTopMenuOpen((open) => !open)}
+              aria-label="Mở menu ứng dụng"
+              aria-expanded={topMenuOpen}
             >
-              {sidebarOpen ? (
-                <PanelLeftClose size={19} />
-              ) : (
-                <PanelLeftOpen size={19} />
-              )}
+              <Menu size={21} />
             </button>
             <span className="top-title">
               MyGPT <span className="model-muted">/ GPT-6.2 Sol</span>
@@ -672,7 +702,7 @@ export default function Home() {
             >
               <Plus size={16} /> Mới
             </button>
-          </div>
+            </div>
         </header>
 
         <div className="conversation">

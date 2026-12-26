@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 export const runtime="nodejs";
 export const maxDuration=300;
 function pricing():Record<string,number>{try{return JSON.parse(process.env.A6API_VIDEO_PRICING_JSON||"{}");}catch{return {};}}
 export async function POST(req:NextRequest){
+ const user = await getAuthenticatedUser(req);
+ if (!user) return NextResponse.json({error:"Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại."},{status:401});
  const key=process.env.A6API_API_KEY,base=(process.env.A6API_BASE_URL||"https://api-a6api.asia/v1").replace(/\/+$/,"");
  if(!key)return NextResponse.json({error:"Máy chủ chưa cấu hình A6API_API_KEY."},{status:503});
  const f=await req.formData(),model=String(f.get("model")||""),prompt=String(f.get("prompt")||"").trim(),seconds=Number(f.get("seconds")||5),size=String(f.get("size")||"1280x720"),image=f.get("image");

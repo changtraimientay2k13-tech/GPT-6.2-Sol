@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         ) &&
         isValidContent((message as ChatMessage).content)
     )
-    .slice(-10);
+    .slice(-20);
 
   if (messages.length === 0) {
     return NextResponse.json(
