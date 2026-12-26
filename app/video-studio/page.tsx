@@ -8,6 +8,7 @@ const VND=26100,KEY="sol-video-history-v1";
 const API_BASE_URL=process.env.NEXT_PUBLIC_API_BASE_URL||"";
 export default function VideoStudio(){
  const [models,setModels]=useState<Model[]>([]),[model,setModel]=useState(""),[prompt,setPrompt]=useState(""),[seconds,setSeconds]=useState("5"),[ratio,setRatio]=useState("16:9"),[image,setImage]=useState<File|null>(null),[jobs,setJobs]=useState<Job[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[accessToken,setAccessToken]=useState(""),[embedded,setEmbedded]=useState(false);
+ const [selectedStyle,setSelectedStyle]=useState("Tự nhiên");
  const [accountOpen,setAccountOpen]=useState(false),[accountName,setAccountName]=useState(""),[accountEmail,setAccountEmail]=useState(""),[accountAvatar,setAccountAvatar]=useState(""),[tokenBalance,setTokenBalance]=useState<number|null>(null);
  const selected=models.find(x=>x.id===model),price=selected?.priceUsd==null?null:Math.round(selected.priceUsd*VND),size=ratio==="9:16"?"720x1280":ratio==="1:1"?"1024x1024":"1280x720";
  useEffect(()=>{setEmbedded(new URLSearchParams(window.location.search).get("embed")==="1");},[]);
