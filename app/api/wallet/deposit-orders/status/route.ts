@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
     amountVnd: Number(data.amount_vnd),
     tokenAmount: Number(data.token_amount),
     transferCode: data.transfer_code,
-    status: data.status,
+    status: data.status === "pending" && new Date(data.expires_at).getTime() <= Date.now() ? "expired" : data.status,
     expiresAt: data.expires_at,
     paidAt: data.paid_at,
   });
