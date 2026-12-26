@@ -11,6 +11,7 @@ export default function MemberProfilePage() {
   const [setup, setSetup] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savingStage, setSavingStage] = useState("");
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [userId, setUserId] = useState("");
   const [email, setEmail] = useState("");
@@ -77,7 +78,22 @@ export default function MemberProfilePage() {
     const name = displayName.trim();
     if (!name) { setError("Vui lòng nhập tên hiển thị."); return; }
     if (setup && !avatarFile && !avatarUrl) { setError("Vui lòng chọn ảnh đại diện riêng."); return; }
-    setSaving(true); setError(""); setNotice("");
+
+    const withTimeout = async <T,>(task: Promise<T>, label: string): Promise<T> => {
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        return await Promise.race([
+          task,
+          new Promise<T>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(label + " quá thời gian chờ. Anh kiểm tra kết nối mạng rồi thử lại.")), 20000);
+          }),
+        ]);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+
+    setSaving(true); setSavingStage(avatarFile ? "Đang tải ảnh..." : "Đang lưu thông tin..."); setError(""); setNotice("");
     try {
       let nextAvatarUrl = avatarUrl;
       if (avatarFile) {
@@ -85,30 +101,42 @@ export default function MemberProfilePage() {
         if (avatarFile.size > 5 * 1024 * 1024) throw new Error("Ảnh đại diện không được vượt quá 5MB.");
         const ext = (avatarFile.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
         const path = userId + "/" + Date.now() + "." + ext;
-        const { error: uploadError } = await supabase.storage.from("avatars").upload(path, avatarFile, { upsert: true, contentType: avatarFile.type });
+        const { error: uploadError } = await withTimeout(
+          supabase.storage.from("avatars").upload(path, avatarFile, { upsert: true, contentType: avatarFile.type }),
+          "Tải ảnh lên Storage"
+        );
         if (uploadError) throw uploadError;
         const { data } = supabase.storage.from("avatars").getPublicUrl(path);
         nextAvatarUrl = data.publicUrl;
       }
-      const { error: updateError } = await supabase.from("profiles").update({
-        email,
-        display_name: name,
-        avatar_url: nextAvatarUrl,
-        updated_at: new Date().toISOString(),
-      }).eq("id", userId);
+
+      setSavingStage("Đang lưu hồ sơ...");
+      const { error: updateError } = await withTimeout(
+        supabase.from("profiles").update({
+          display_name: name,
+          avatar_url: nextAvatarUrl,
+          updated_at: new Date().toISOString(),
+        }).eq("id", userId),
+        "Lưu thông tin hồ sơ"
+      );
       if (updateError) throw updateError;
-      const { error: metadataError } = await supabase.auth.updateUser({ data: { display_name: name, avatar_url: nextAvatarUrl } });
+
+      setSavingStage("Đang cập nhật tài khoản...");
+      const { error: metadataError } = await withTimeout(
+        supabase.auth.updateUser({ data: { display_name: name, avatar_url: nextAvatarUrl } }),
+        "Cập nhật thông tin tài khoản"
+      );
       if (metadataError) throw metadataError;
+
       setAvatarUrl(nextAvatarUrl);
       setAvatarFile(null);
       setNotice("Đã lưu hồ sơ thành công.");
-      if (setup) {
-        window.location.replace("/video-studio/");
-      }
+      if (setup) window.location.replace("/video-studio/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Không thể lưu hồ sơ. Vui lòng thử lại.");
     } finally {
       setSaving(false);
+      setSavingStage("");
     }
   }
 
@@ -141,7 +169,7 @@ export default function MemberProfilePage() {
           <div style={avatar}>{avatarPreview || avatarUrl ? <img src={avatarPreview || avatarUrl} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/> : <UserRound size={35}/>}</div>
           <label style={upload}><Camera size={17}/> {avatarFile ? "Đã chọn ảnh" : "Chọn ảnh đại diện"}<input type="file" accept="image/*" onChange={e => setAvatarFile(e.target.files?.[0] || null)} style={{display:"none"}}/></label>
         </div>
-        <button type="button" disabled={saving} onClick={saveProfile} style={primary}>{saving ? <Loader2 className="spin" size={17}/> : <Save size={17}/>} {saving ? "Đang lưu..." : setup ? "Lưu hồ sơ và tiếp tục" : "Lưu thay đổi hồ sơ"}</button>
+        <button type="button" disabled={saving} onClick={saveProfile} style={primary}>{saving ? <Loader2 className="spin" size={17}/> : <Save size={17}/>} {saving ? (savingStage || "Đang lưu...") : setup ? "Lưu hồ sơ và tiếp tục" : "Lưu thay đổi hồ sơ"}</button>
         {!setup && <div id="password" style={passwordBox}>
           <h2 style={sectionTitle}><LockKeyhole size={18}/> Đổi mật khẩu</h2>
           <label style={label}>Mật khẩu mới</label>
