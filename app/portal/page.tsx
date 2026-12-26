@@ -151,6 +151,64 @@ export default function MemberPortal() {
       .sol-login-tagline{color:#d7f5e8!important}
       .sol-login-close{color:#eafff4!important}
       .sol-login-fields p{color:#d5f5e6!important}
+
+      /* GIAO DIỆN 1 — login page palette, color-only correction. */
+      .sol-login-page{
+        background:
+          radial-gradient(ellipse at 85% 0%,rgba(20,241,229,.10),transparent 38%),
+          linear-gradient(155deg,#091318 0%,#091318 58%,#07121b 100%)!important;
+        color:#f2fbff!important;
+      }
+      .sol-login-page:before{
+        background:linear-gradient(100deg,#0066E6,#0D74F5 55%,#14F1E5)!important;
+        opacity:.22!important;
+      }
+      .sol-login-mark{
+        background:linear-gradient(135deg,#1BF2F2 0%,#22C3D6 100%)!important;
+        box-shadow:0 12px 36px rgba(20,241,229,.22)!important;
+        color:#041820!important;
+      }
+      .sol-login-brand h1 span{
+        background:linear-gradient(90deg,#14F1E5,#22C3D6)!important;
+        background-clip:text!important;-webkit-background-clip:text!important;color:transparent!important;
+      }
+      .sol-login-tagline{color:#e3fbff!important}
+      .sol-login-accent{
+        background:linear-gradient(90deg,transparent,#0066E6,#0D74F5,transparent)!important;
+      }
+      .sol-login-card{
+        border:1.5px solid rgba(20,241,229,.55)!important;
+        background:linear-gradient(145deg,#0D1F33 0%,#091827 100%)!important;
+        box-shadow:0 0 0 1px rgba(20,241,229,.12),0 12px 34px rgba(0,0,0,.28)!important;
+      }
+      .sol-login-user{
+        background:linear-gradient(145deg,#1BF2F2,#22C3D6)!important;
+        color:#041820!important;
+      }
+      .sol-login-card-head span{color:#c9e8ef!important}
+      .sol-login-cta{
+        background:linear-gradient(100deg,#1BF2F2 0%,#22C3D6 100%)!important;
+        color:#041820!important;
+        box-shadow:0 8px 24px rgba(20,241,229,.20)!important;
+      }
+      .sol-login-fields{border-top-color:rgba(20,241,229,.28)!important}
+      .sol-login-fields label{color:#e4faff!important}
+      .sol-login-fields .sol-input{
+        background:#091318!important;border-color:rgba(20,241,229,.38)!important;color:#f2fbff!important;
+      }
+      .sol-login-fields .sol-input::placeholder{color:#9eb5bf!important}
+      .sol-login-fields .sol-action{
+        background:#0D1F33!important;border-color:rgba(20,241,229,.28)!important;color:#eafaff!important;
+      }
+      .sol-login-fields .sol-row:first-child button[style*="background"]{
+        background:#123452!important;color:#eafaff!important;
+      }
+      .sol-login-fields .sol-row:first-child button[style*="background: transparent"]{
+        background:#0D1F33!important;
+      }
+      .sol-login-fields button[style*="background: none"]{color:#14F1E5!important}
+      .sol-login-fields p{color:#d9f6fb!important}
+      .sol-login-close{color:#eafaff!important}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
