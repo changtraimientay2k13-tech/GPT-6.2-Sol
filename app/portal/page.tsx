@@ -122,10 +122,10 @@ export default function MemberPortal() {
       @media(max-width:760px){.sol-wrap{padding:14px 12px calc(30px + env(safe-area-inset-bottom))}.sol-cardgrid{grid-template-columns:1fr}.sol-head{align-items:center;flex-wrap:nowrap}.sol-head-right{width:auto;justify-content:flex-end}.sol-stat strong{font-size:21px}}
     `}</style>
     <div className="sol-wrap">
-      <header className="sol-head"><div className="sol-row" style={{gap:10}}><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={21}/></button><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div></div>
+      {logged&&<>\n      <header className="sol-head"><div className="sol-row" style={{gap:10}}><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={21}/></button><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div></div>
         <div className="sol-row sol-head-right"><div className="sol-theme" aria-label="Chế độ giao diện">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)} title={label}><I size={17}/><span style={{fontSize:11,marginLeft:4}}>{label}</span></button>)}</div>{logged&&<button className="sol-action" onClick={logout}><LogOut size={15} style={{verticalAlign:"middle",marginRight:6}}/>Đăng xuất</button>}</div>
       </header>
-      {!logged?<section className="sol-login-page"><div className="sol-login-inner">
+      </>}\n      {!logged?<section className="sol-login-page"><div className="sol-login-inner">
         <button type="button" className="sol-login-close" aria-label="Quay lại" onClick={()=>window.location.assign("/")}>×</button>
         <div className="sol-login-brand"><div className="sol-login-mark"><Clapperboard size={48}/></div><h1>GPT-6.2<span>VIDEO AI STUDIO</span></h1></div>
         <p className="sol-login-tagline">Tạo video đỉnh cao - Không giới hạn sáng tạo!</p><div className="sol-login-accent"/>
