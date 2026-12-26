@@ -15,7 +15,7 @@ const PRICE_VND: Record<string, number> = {
 const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 function priceFor(id: string): number | null {
   const normalized = normalize(id);
-  const match = Object.entries(PRICE_VND).find(([name]) => normalized === normalize(name) || normalized.includes(normalize(name)));
+  const match = Object.entries(PRICE_VND).sort((a, b) => b[0].length - a[0].length).find(([name]) => normalized === normalize(name) || normalized.includes(normalize(name)));
   return match?.[1] ?? null;
 }
 export async function POST(req: NextRequest) {
