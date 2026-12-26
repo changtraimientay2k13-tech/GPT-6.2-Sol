@@ -651,7 +651,7 @@ export default function Home() {
             </button>
             {topMenuOpen && (
               <div className="chat-studio-menu">
-                <Link href="/portal/" onClick={() => setTopMenuOpen(false)}>
+                <Link href="/video-studio/" onClick={() => setTopMenuOpen(false)}>
                   <Sparkles size={17} /> Video AI Studio
                 </Link>
               </div>
