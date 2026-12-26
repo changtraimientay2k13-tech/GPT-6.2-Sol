@@ -5,6 +5,7 @@ create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   email text,
   display_name text,
+  avatar_url text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -71,3 +72,29 @@ create trigger on_auth_user_created
 
 -- No client-side INSERT/UPDATE/DELETE policies are granted on wallets or transactions.
 -- Balance changes must be performed by trusted server-side code after payment verification.
+
+
+-- Avatar storage and profile migration (safe to re-run).
+alter table public.profiles add column if not exists avatar_url text;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('avatars', 'avatars', true, 5242880, array['image/jpeg','image/png','image/webp','image/gif'])
+on conflict (id) do update set public = true, file_size_limit = 5242880,
+  allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif'];
+
+drop policy if exists "Users can upload own avatar" on storage.objects;
+create policy "Users can upload own avatar" on storage.objects
+  for insert to authenticated with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Users can update own avatar" on storage.objects;
+create policy "Users can update own avatar" on storage.objects
+  for update to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Users can delete own avatar" on storage.objects;
+create policy "Users can delete own avatar" on storage.objects
+  for delete to authenticated using (bucket_id = 'avatars' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists "Public can view avatars" on storage.objects;
+create policy "Public can view avatars" on storage.objects
+  for select to public using (bucket_id = 'avatars');
