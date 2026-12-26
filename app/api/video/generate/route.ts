@@ -43,7 +43,8 @@ export async function POST(req:NextRequest){
    await admin.from("video_jobs").update({status:"submission_unknown",error_message:"A6API response did not contain a task id",updated_at:new Date().toISOString()}).eq("request_key",requestKey).eq("user_id",user.id);
    return NextResponse.json({error:"A6API không trả mã tác vụ. Token đang được giữ để đối soát; vui lòng không gửi lại yêu cầu."},{status:202});
   }
-  await admin.rpc("finish_video_submission",{p_request_key:requestKey,p_provider_job_id:providerId,p_status:String(data.status||"queued")});
+  const finish=await admin.rpc("finish_video_submission",{p_request_key:requestKey,p_provider_job_id:providerId,p_status:String(data.status||"queued")});
+  if(finish.error){await admin.from("video_jobs").update({provider_job_id:providerId,status:String(data.status||"queued"),updated_at:new Date().toISOString()}).eq("request_key",requestKey).eq("user_id",user.id);}
   return NextResponse.json({...data,id:providerId,tokenCost,costVnd},{status:202});
  }catch(e){
   const timeout=e instanceof Error&&e.name==="TimeoutError";
