@@ -37,7 +37,7 @@ export default function MemberPortal() {
   const [resetMode,setResetMode]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const logged=!!session?.user;
-  const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt giao diện",Settings]] as const;
+  const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings]] as const;
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
 
@@ -313,11 +313,27 @@ export default function MemberPortal() {
       .sol-login-fields button[style*="background: none"]{color:#14F1E5!important}
       .sol-login-fields p{color:#d9f6fb!important}
       .sol-login-close{color:#eafaff!important}
+
+      /* Approved cyan/navy account interface: consistent across every member section. */
+      .sol-portal,.sol-portal.dark{--bg:#06151d;--card:linear-gradient(145deg,rgba(10,39,51,.96),rgba(5,24,34,.98));--text:#e8fbff;--muted:#80b8c1;--line:rgba(31,211,224,.32);--soft:rgba(20,218,226,.14);background:radial-gradient(ellipse at 50% -8%,rgba(13,111,129,.24),transparent 48%),linear-gradient(155deg,#06151d 0%,#08212b 54%,#04131c 100%)!important;color:var(--text)!important}
+      .sol-wrap{max-width:980px;padding:calc(18px + env(safe-area-inset-top)) 20px calc(34px + env(safe-area-inset-bottom))}
+      .sol-head{justify-content:flex-start;min-height:64px;margin:0 0 24px;padding:0 0 16px;border-bottom:1px solid rgba(20,241,229,.18)}
+      .sol-menu{width:60px;height:60px;border:1.5px solid #19e8e8;border-radius:19px;background:linear-gradient(145deg,#0b2b3a,#071b27);color:#26edf0;box-shadow:0 0 18px rgba(20,241,229,.28);flex:none}
+      .sol-side{background:linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%);border-right:1px solid #168c9a;box-shadow:12px 0 44px #0009;color:#e8fbff}
+      .sol-nav-head{color:#52e8ed;border-bottom:1px solid rgba(20,241,229,.2);padding:8px 4px 16px}
+      .sol-nav{min-height:52px;border:1px solid transparent;border-bottom-color:rgba(20,241,229,.12);border-radius:12px;color:#d7f4f7}
+      .sol-nav svg{color:#39dce4}.sol-nav.active{background:linear-gradient(100deg,rgba(16,194,204,.24),rgba(15,86,108,.3));border-color:rgba(20,241,229,.42);color:#55f2f2;box-shadow:0 0 16px rgba(20,241,229,.12)}
+      .sol-cardgrid{gap:14px}.sol-stat,.sol-auth{background:linear-gradient(145deg,rgba(10,39,51,.96),rgba(5,24,34,.98));border:1px solid rgba(20,218,226,.38);border-radius:19px;box-shadow:0 0 22px rgba(20,218,226,.08);color:#e8fbff}
+      .sol-input{background:#061a25;border-color:#167d8b;color:#e8fbff}.sol-input:focus{border-color:#22e8e8;box-shadow:0 0 0 3px rgba(34,232,232,.12)}
+      .sol-action{background:linear-gradient(145deg,#0b3341,#092432);border-color:#168c9a;color:#dffcff}
+      .sol-portal h1,.sol-portal h2,.sol-portal h3{color:#3ce6ed}
+      .sol-portal table th,.sol-portal table td{border-color:rgba(20,218,226,.2)!important;color:#dff8fb}
+      @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
       <header className={"sol-head "+(tab==="wallet"?"sol-wallet-head":"")}>
-        {tab==="wallet"?<button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={22}/></button>:<><div className="sol-row" style={{gap:10}}><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={21}/></button><div className="sol-logo"><span className="sol-mark"><Sparkles size={22}/></span><span>GPT-6.2 Sol <small className="sol-muted" style={{fontWeight:500}}>Member</small></span></div></div><div className="sol-row sol-head-right"><div className="sol-theme" aria-label="Chế độ giao diện">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)} title={label}><I size={17}/><span style={{fontSize:11,marginLeft:4}}>{label}</span></button>)}</div>{logged&&<button className="sol-action" onClick={logout}><LogOut size={15} style={{verticalAlign:"middle",marginRight:6}}/>Đăng xuất</button>}</div></>}
+        <><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={22}/></button></>
       </header>
       </>}
       {!logged?<section className="sol-login-page"><div className="sol-login-inner">
@@ -336,10 +352,10 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
+      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}</aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="studio"&&<section style={{...panel,minHeight:260,display:"grid",placeContent:"center",textAlign:"center",gap:12}}><div style={{display:"grid",placeItems:"center",margin:"0 auto",width:54,height:54,borderRadius:16,background:"#123d33",color:"#70d7b7"}}><Clapperboard size={27}/></div><h2 style={{margin:0}}>Video AI Studio</h2><p className="sol-muted" style={{margin:0}}>Mở không gian tạo video riêng, không nhúng vào giao diện chat GPT.</p><a href="/video-studio/" style={{...btn,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}> <Clapperboard size={17}/> Mở Video AI Studio</a></section>}
-      {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt giao diện</h3><p className="sol-muted">Chọn chế độ hiển thị cho ứng dụng.</p><div className="sol-theme">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)}><I size={17}/><span style={{fontSize:12,marginLeft:5}}>{label}</span></button>)}</div></div>}
+      {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted">Các tùy chọn tài khoản sẽ được hiển thị tại đây.</p></div>}
       {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
       {tab==="wallet"&&<section className="sol-wallet-page">
