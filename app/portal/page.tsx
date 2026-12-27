@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert, Mail, Phone, MessageCircle } from "lucide-react";
+import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert, Mail, Phone, MessageCircle, ChevronRight } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -335,6 +335,19 @@ export default function MemberPortal() {
       .sol-wrap{max-width:1120px;margin:auto;padding:24px 22px 60px}.sol-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
       .sol-logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px}.sol-mark{width:40px;height:40px;border-radius:13px;background:#10a37f;color:white;display:grid;place-items:center}
       .sol-layout{display:block;min-width:0}.sol-side{position:fixed;z-index:80;left:0;top:0;bottom:0;width:min(310px,86vw);overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top)) 13px calc(18px + env(safe-area-inset-bottom));transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 40px #0002}.sol-side.open{transform:translateX(0)}.sol-backdrop{position:fixed;inset:0;background:#0008;z-index:70;border:0}.sol-menu{width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);display:grid;place-items:center}.sol-nav-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 18px;font-weight:800}.sol-nav-close{border:0;background:transparent;color:var(--text);padding:8px}
+      .sol-account-profile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px 24px;margin:0 4px 14px;border-bottom:1px solid rgba(20,241,229,.2);text-align:center}
+      .sol-account-avatar{width:104px;height:104px;border-radius:50%;overflow:hidden;display:grid;place-items:center;border:2px solid #20dce8;background:rgba(20,218,226,.12);color:#55e8ed}
+      .sol-account-avatar img{width:100%;height:100%;object-fit:cover}
+      .sol-account-profile strong{font-size:21px;color:#e8fbff}
+      .sol-account-profile>span{font-size:14px;color:#b6d5dc;overflow-wrap:anywhere}
+      .sol-account-balance{display:flex;align-items:center;gap:9px;margin-top:8px;padding:12px 18px;border:1px solid rgba(31,211,224,.6);border-radius:28px;color:#55e8ed;font-weight:800}
+      .sol-account-nav{display:grid;gap:0}
+      .sol-account-link{display:flex;align-items:center;gap:16px;width:100%;min-height:64px;padding:12px 15px;border:0;border-bottom:1px solid rgba(20,241,229,.15);background:transparent;color:#d7f4f7;text-align:left;font-size:16px}
+      .sol-account-link svg:first-child{color:#39dce4;flex:none}
+      .sol-account-link svg:last-child{margin-left:auto;color:#8bd5dc;flex:none}
+      .sol-account-link.active{color:#55f2f2;background:linear-gradient(100deg,rgba(16,194,204,.2),rgba(15,86,108,.22))}
+      .sol-account-link span{flex:1}
+      @media(max-width:760px){.sol-account-profile{padding-top:16px}.sol-account-avatar{width:96px;height:96px}.sol-account-link{min-height:62px}}
       .sol-nav{width:100%;display:flex;align-items:center;gap:11px;padding:12px;border:0;border-radius:10px;background:transparent;color:var(--text);text-align:left;font-weight:600;margin:2px 0}.sol-nav.active{background:var(--soft);color:#0d9474}
       .sol-cardgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.sol-stat{padding:18px;background:var(--card);border:1px solid var(--line);border-radius:16px}.sol-stat small{color:var(--muted)}.sol-stat strong{display:block;font-size:23px;margin:9px 0 3px}
       .sol-input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);outline:none;margin:8px 0 14px}.sol-input:focus{border-color:#10a37f}
@@ -460,7 +473,23 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}</aside>
+      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}>
+        {tab==="wallet"?<>
+          <div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
+          {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}
+        </>:<>
+          <div className="sol-nav-head"><span>Tài khoản</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
+          <div className="sol-account-profile">
+            <div className="sol-account-avatar">{profileAvatar?<img src={profileAvatar} alt="Ảnh đại diện"/>:<UserRound size={34}/>}</div>
+            <strong>{profileName||session?.user.user_metadata?.display_name||session?.user.email?.split("@")[0]||"Thành viên"}</strong>
+            <span>{session?.user.email}</span>
+            <div className="sol-account-balance"><Coins size={17}/> Số dư: {walletTokenBalance.toLocaleString("vi-VN")} Token</div>
+          </div>
+          <nav className="sol-account-nav">
+            {[[UserRound,"Chỉnh sửa thông tin","profile"],[LockKeyhole,"Đổi mật khẩu","password"],[Coins,"Nạp tiền","wallet"],[History,"Lịch sử giao dịch","history"],[Code2,"Tích hợp API","api"],[Settings,"Cài đặt","settings"],[Headset,"Liên hệ admin","support"],[TriangleAlert,"Báo lỗi","report"]].map(([I,label,id]:any)=><button type="button" key={id} className={"sol-account-link "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);setTab(id);}}><I size={19}/><span>{label}</span><ChevronRight size={19}/></button>)}
+          </nav>
+        </>}
+      </aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><div style={{display:"grid",gap:14,maxWidth:560}}><div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><div style={{width:88,height:88,borderRadius:"50%",overflow:"hidden",border:"2px solid var(--line)",background:"var(--soft)",display:"grid",placeItems:"center"}}>{avatarFile?<img src={URL.createObjectURL(avatarFile)} alt="Ảnh đại diện mới" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profileAvatar?<img src={profileAvatar} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={38}/>}</div><label className="sol-action" style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}><Camera size={17}/> Chọn ảnh đại diện<input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>setAvatarFile(e.target.files?.[0]||null)}/></label></div><label>Tên hiển thị</label><input className="sol-input" maxLength={40} value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Nhập tên hiển thị"/><label>Email tài khoản</label><input className="sol-input" value={session?.user.email||""} disabled/><button style={btn} disabled={profileBusy} onClick={saveProfile}><Save size={16} style={{verticalAlign:"middle",marginRight:7}}/>{profileBusy?"Đang lưu…":"Lưu thông tin"}</button><small className="sol-muted">Ảnh JPG, PNG hoặc WebP, tối đa 2 MB.</small></div></div>}
       {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><div style={{display:"grid",gap:12,maxWidth:480}}><label>Mật khẩu hiện tại</label><input className="sol-input" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/><label>Mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Ít nhất 8 ký tự"/><label>Nhập lại mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Xác nhận mật khẩu mới"/><button style={btn} disabled={passwordBusy} onClick={changePassword}>{passwordBusy?"Đang cập nhật…":"Cập nhật mật khẩu"}</button><button className="sol-action" onClick={resetPassword} disabled={busy}>Gửi liên kết đặt lại qua email</button></div></div>}
