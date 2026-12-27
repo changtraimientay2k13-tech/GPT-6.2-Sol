@@ -115,6 +115,9 @@ export default function MemberPortal() {
     if(!session?.access_token || !["wallet","history","overview"].includes(tab))return;
     void loadWalletSummary();
   },[session?.access_token,tab]);
+  useEffect(()=>{
+    if(drawerOpen && logged && tab!=="wallet") void loadWalletSummary();
+  },[drawerOpen,logged,tab,session?.access_token]);
   const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
   const saveProfile=async()=>{
     if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
