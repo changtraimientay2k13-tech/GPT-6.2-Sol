@@ -10,7 +10,7 @@ export async function POST(request: NextRequest) {
   if (!url || !publishableKey || !serviceRoleKey) {
     return NextResponse.json({ error: "Máy chủ chưa cấu hình đầy đủ Supabase." }, { status: 503 });
   }
-  const token = request.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1];
+  const token = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if (!token) return NextResponse.json({ error: "Phiên đăng nhập không hợp lệ." }, { status: 401 });
 
   let body: { category?: unknown; subject?: unknown; message?: unknown };
