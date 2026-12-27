@@ -53,7 +53,9 @@ export default function MemberPortal() {
   },[]);
   useEffect(()=>{
     const requestedTab=new URLSearchParams(window.location.search).get("tab");
-    if(requestedTab && ["studio","overview","activate","wallet","tokens","history","support","settings"].includes(requestedTab)) setTab(requestedTab);
+    const aliases:Record<string,string>={transactions:"history"};
+    const resolvedTab=requestedTab?(aliases[requestedTab]||requestedTab):null;
+    if(resolvedTab && ["studio","overview","activate","wallet","tokens","history","support","settings","profile","password","api","report"].includes(resolvedTab)) setTab(resolvedTab);
   },[]);
   useEffect(()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
@@ -75,6 +77,13 @@ export default function MemberPortal() {
     // A plain portal login (default studio tab) goes directly to the actual studio.
     if(!requestedTab || requestedTab==="studio"){
       window.location.replace("/video-studio/");
+      return;
+    }
+    // Do not let unknown account-menu links fall back to the old studio interstitial.
+    const aliases:Record<string,string>={transactions:"history"};
+    const resolvedTab=aliases[requestedTab]||requestedTab;
+    if(!["overview","activate","wallet","tokens","history","support","settings","profile","password","api","report"].includes(resolvedTab)){
+      window.location.replace("/portal/?tab=overview");
     }
   },[session?.user?.id]);
   useEffect(()=>{
@@ -365,7 +374,10 @@ export default function MemberPortal() {
         </section>
       </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}</aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
-      {tab==="studio"&&<p className="sol-muted">Đang mở Video AI Studio…</p>}
+      {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><p className="sol-muted">Email tài khoản: {session?.user.email||"—"}</p><p className="sol-muted">Thông tin tên hiển thị và ảnh đại diện được quản lý trong hồ sơ tài khoản.</p></div>}
+      {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><p className="sol-muted">Gửi liên kết bảo mật để đặt lại mật khẩu cho tài khoản.</p><button style={btn} disabled={!email.trim()||busy} onClick={resetPassword}>Gửi liên kết đặt lại mật khẩu</button></div>}
+      {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
+      {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Kênh tiếp nhận báo lỗi sẽ được cấu hình tại đây. Anh có thể gửi ảnh lỗi trong cuộc trò chuyện để em kiểm tra.</p></div>}
       {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted">Các tùy chọn tài khoản sẽ được hiển thị tại đây.</p></div>}
       {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
