@@ -318,6 +318,8 @@ export default function MemberPortal() {
       .sol-portal,.sol-portal.dark{--bg:#06151d;--card:linear-gradient(145deg,rgba(10,39,51,.96),rgba(5,24,34,.98));--text:#e8fbff;--muted:#80b8c1;--line:rgba(31,211,224,.32);--soft:rgba(20,218,226,.14);background:radial-gradient(ellipse at 50% -8%,rgba(13,111,129,.24),transparent 48%),linear-gradient(155deg,#06151d 0%,#08212b 54%,#04131c 100%)!important;color:var(--text)!important}
       .sol-wrap{max-width:980px;padding:calc(18px + env(safe-area-inset-top)) 20px calc(34px + env(safe-area-inset-bottom))}
       .sol-head{justify-content:flex-start;min-height:64px;margin:0 0 24px;padding:0 0 16px;border-bottom:1px solid rgba(20,241,229,.18)}
+      .sol-header-title{color:#65e8ed;font-size:clamp(20px,4vw,30px);font-weight:750;letter-spacing:-.5px}
+      .sol-wallet-head .sol-menu{width:60px;height:60px}
       .sol-menu{width:60px;height:60px;border:1.5px solid #19e8e8;border-radius:19px;background:linear-gradient(145deg,#0b2b3a,#071b27);color:#26edf0;box-shadow:0 0 18px rgba(20,241,229,.28);flex:none}
       .sol-side{background:linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%);border-right:1px solid #168c9a;box-shadow:12px 0 44px #0009;color:#e8fbff}
       .sol-nav-head{color:#52e8ed;border-bottom:1px solid rgba(20,241,229,.2);padding:8px 4px 16px}
@@ -333,7 +335,7 @@ export default function MemberPortal() {
     <div className="sol-wrap">
       {logged&&<>
       <header className={"sol-head "+(tab==="wallet"?"sol-wallet-head":"")}>
-        <><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={22}/></button></>
+        <><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={22}/></button><span className="sol-header-title">{nav.find(n=>n[0]===tab)?.[1]}</span></>
       </header>
       </>}
       {!logged?<section className="sol-login-page"><div className="sol-login-inner">
