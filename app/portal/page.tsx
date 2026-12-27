@@ -73,7 +73,6 @@ export default function MemberPortal() {
       window.location.replace(requestedNext);
       return;
     }
-    // Never show the obsolete post-login "Mở Video AI Studio" interstitial.
     // A plain portal login (default studio tab) goes directly to the actual studio.
     if(!requestedTab || requestedTab==="studio"){
       window.location.replace("/video-studio/");
@@ -106,7 +105,7 @@ export default function MemberPortal() {
       }else{
         const {error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
         if(error)throw error;
-        setNotice("Đăng nhập thành công.");
+        setNotice("");
       }
     }catch(e){setNotice(e instanceof Error?e.message:"Có lỗi xảy ra, vui lòng thử lại.");}
     finally{setBusy(false);}
