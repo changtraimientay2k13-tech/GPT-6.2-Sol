@@ -63,9 +63,18 @@ export default function MemberPortal() {
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   useEffect(()=>{
-    const requestedNext=new URLSearchParams(window.location.search).get("next");
-    if(session?.user && requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")){
+    if(!session?.user)return;
+    const params=new URLSearchParams(window.location.search);
+    const requestedNext=params.get("next");
+    const requestedTab=params.get("tab");
+    if(requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")){
       window.location.replace(requestedNext);
+      return;
+    }
+    // Never show the obsolete post-login "Mở Video AI Studio" interstitial.
+    // A plain portal login (default studio tab) goes directly to the actual studio.
+    if(!requestedTab || requestedTab==="studio"){
+      window.location.replace("/video-studio/");
     }
   },[session?.user?.id]);
   useEffect(()=>{
@@ -356,7 +365,7 @@ export default function MemberPortal() {
         </section>
       </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}</aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
-      {tab==="studio"&&<section style={{...panel,minHeight:260,display:"grid",placeContent:"center",textAlign:"center",gap:12}}><div style={{display:"grid",placeItems:"center",margin:"0 auto",width:54,height:54,borderRadius:16,background:"#123d33",color:"#70d7b7"}}><Clapperboard size={27}/></div><h2 style={{margin:0}}>Video AI Studio</h2><p className="sol-muted" style={{margin:0}}>Mở không gian tạo video riêng, không nhúng vào giao diện chat GPT.</p><a href="/video-studio/" style={{...btn,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}> <Clapperboard size={17}/> Mở Video AI Studio</a></section>}
+      {tab==="studio"&&<p className="sol-muted">Đang mở Video AI Studio…</p>}
       {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted">Các tùy chọn tài khoản sẽ được hiển thị tại đây.</p></div>}
       {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
