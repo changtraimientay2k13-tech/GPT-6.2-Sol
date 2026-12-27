@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { CSSProperties } from "react";
-import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound } from "lucide-react";
+import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 
@@ -35,6 +35,19 @@ export default function MemberPortal() {
   const [notice,setNotice]=useState("");
   const [busy,setBusy]=useState(false);
   const [resetMode,setResetMode]=useState(false);
+  const [profileName,setProfileName]=useState("");
+  const [profileAvatar,setProfileAvatar]=useState("");
+  const [avatarFile,setAvatarFile]=useState<File|null>(null);
+  const [profileBusy,setProfileBusy]=useState(false);
+  const [currentPassword,setCurrentPassword]=useState("");
+  const [newPassword,setNewPassword]=useState("");
+  const [confirmNewPassword,setConfirmNewPassword]=useState("");
+  const [passwordBusy,setPasswordBusy]=useState(false);
+  const [emailNotifications,setEmailNotifications]=useState(true);
+  const [settingsBusy,setSettingsBusy]=useState(false);
+  const [requestSubject,setRequestSubject]=useState("");
+  const [requestMessage,setRequestMessage]=useState("");
+  const [requestBusy,setRequestBusy]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const logged=!!session?.user;
   const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings]] as const;
@@ -86,10 +99,85 @@ export default function MemberPortal() {
     }
   },[session?.user?.id]);
   useEffect(()=>{
+    if(!session?.user || !supabase)return;
+    let alive=true;
+    (async()=>{
+      const {data}=await supabase.from("profiles").select("display_name,avatar_url,preferences").eq("id",session.user.id).maybeSingle();
+      if(!alive)return;
+      setProfileName(String(data?.display_name||session.user.user_metadata?.display_name||session.user.user_metadata?.full_name||session.user.email?.split("@")[0]||""));
+      setProfileAvatar(String(data?.avatar_url||session.user.user_metadata?.avatar_url||""));
+      const prefs=data?.preferences as {email_notifications?:boolean}|null;
+      if(typeof prefs?.email_notifications==="boolean")setEmailNotifications(prefs.email_notifications);
+    })();
+    return()=>{alive=false;};
+  },[session?.user?.id,supabase]);
+  useEffect(()=>{
     if(!session?.access_token || !["wallet","history","overview"].includes(tab))return;
     void loadWalletSummary();
   },[session?.access_token,tab]);
   const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
+  const saveProfile=async()=>{
+    if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
+    const name=profileName.trim();
+    if(name.length<2||name.length>40){setNotice("Tên hiển thị cần từ 2 đến 40 ký tự.");return;}
+    setProfileBusy(true);setNotice("");
+    try{
+      let avatarUrl=profileAvatar;
+      if(avatarFile){
+        if(!["image/jpeg","image/png","image/webp"].includes(avatarFile.type)||avatarFile.size>2*1024*1024)throw new Error("Ảnh đại diện phải là JPG, PNG hoặc WebP và tối đa 2 MB.");
+        const ext=avatarFile.type==="image/png"?"png":avatarFile.type==="image/webp"?"webp":"jpg";
+        const path=session.user.id+"/"+Date.now()+"."+ext;
+        const {error:uploadError}=await supabase.storage.from("avatars").upload(path,avatarFile,{upsert:true,contentType:avatarFile.type});
+        if(uploadError)throw new Error("Không tải được ảnh. Kiểm tra cấu hình kho ảnh avatars: "+uploadError.message);
+        const {data}=supabase.storage.from("avatars").getPublicUrl(path);
+        avatarUrl=data.publicUrl;
+      }
+      const {error:profileError}=await supabase.from("profiles").update({display_name:name,avatar_url:avatarUrl,updated_at:new Date().toISOString()}).eq("id",session.user.id);
+      if(profileError)throw profileError;
+      const {error:metaError}=await supabase.auth.updateUser({data:{display_name:name,avatar_url:avatarUrl}});
+      if(metaError)throw metaError;
+      setProfileAvatar(avatarUrl);setAvatarFile(null);setNotice("Đã cập nhật hồ sơ thành công.");
+    }catch(e){setNotice(e instanceof Error?e.message:"Không thể cập nhật hồ sơ.");}
+    finally{setProfileBusy(false);}
+  };
+  const changePassword=async()=>{
+    if(!supabase||!session?.user?.email){setNotice("Không xác định được tài khoản.");return;}
+    if(newPassword.length<8){setNotice("Mật khẩu mới cần ít nhất 8 ký tự.");return;}
+    if(newPassword!==confirmNewPassword){setNotice("Mật khẩu xác nhận không khớp.");return;}
+    if(!currentPassword){setNotice("Vui lòng nhập mật khẩu hiện tại.");return;}
+    setPasswordBusy(true);setNotice("");
+    try{
+      const {error:verifyError}=await supabase.auth.signInWithPassword({email:session.user.email,password:currentPassword});
+      if(verifyError)throw new Error("Mật khẩu hiện tại không chính xác.");
+      const {error}=await supabase.auth.updateUser({password:newPassword});
+      if(error)throw error;
+      setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");setNotice("Đã đổi mật khẩu thành công.");
+    }catch(e){setNotice(e instanceof Error?e.message:"Không thể đổi mật khẩu.");}
+    finally{setPasswordBusy(false);}
+  };
+  const saveSettings=async()=>{
+    if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
+    setSettingsBusy(true);setNotice("");
+    try{
+      const {error}=await supabase.from("profiles").update({preferences:{email_notifications:emailNotifications},updated_at:new Date().toISOString()}).eq("id",session.user.id);
+      if(error)throw error;
+      setNotice("Đã lưu cài đặt.");
+    }catch(e){setNotice(e instanceof Error?e.message:"Không lưu được cài đặt.");}
+    finally{setSettingsBusy(false);}
+  };
+  const submitMemberRequest=async(category:"support"|"bug_report")=>{
+    if(!session?.access_token){setNotice("Phiên đăng nhập đã hết hạn.");return;}
+    if(requestSubject.trim().length<3||requestMessage.trim().length<10){setNotice("Vui lòng nhập tiêu đề và mô tả ít nhất 10 ký tự.");return;}
+    setRequestBusy(true);setNotice("");
+    try{
+      const response=await fetch("/api/member/requests",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({category,subject:requestSubject,message:requestMessage})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||"Không gửi được yêu cầu.");
+      setRequestSubject("");setRequestMessage("");
+      setNotice("Đã tiếp nhận yêu cầu #"+String(result.request?.id||"").slice(0,8)+". Bộ phận quản trị có thể tra cứu trong hộp thư yêu cầu.");
+    }catch(e){setNotice(e instanceof Error?e.message:"Không gửi được yêu cầu.");}
+    finally{setRequestBusy(false);}
+  };
   const submitAuth=async()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase. Kiểm tra biến môi trường trên Vercel.");return;}
     if(!email.trim()||!password){setNotice("Vui lòng nhập email và mật khẩu.");return;}
@@ -373,11 +461,12 @@ export default function MemberPortal() {
         </section>
       </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}</aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
-      {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><p className="sol-muted">Email tài khoản: {session?.user.email||"—"}</p><p className="sol-muted">Thông tin tên hiển thị và ảnh đại diện được quản lý trong hồ sơ tài khoản.</p></div>}
-      {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><p className="sol-muted">Gửi liên kết bảo mật để đặt lại mật khẩu cho tài khoản.</p><button style={btn} disabled={!email.trim()||busy} onClick={resetPassword}>Gửi liên kết đặt lại mật khẩu</button></div>}
+      {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><div style={{display:"grid",gap:14,maxWidth:560}}><div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><div style={{width:88,height:88,borderRadius:"50%",overflow:"hidden",border:"2px solid var(--line)",background:"var(--soft)",display:"grid",placeItems:"center"}}>{avatarFile?<img src={URL.createObjectURL(avatarFile)} alt="Ảnh đại diện mới" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profileAvatar?<img src={profileAvatar} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={38}/>}</div><label className="sol-action" style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}><Camera size={17}/> Chọn ảnh đại diện<input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>setAvatarFile(e.target.files?.[0]||null)}/></label></div><label>Tên hiển thị</label><input className="sol-input" maxLength={40} value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Nhập tên hiển thị"/><label>Email tài khoản</label><input className="sol-input" value={session?.user.email||""} disabled/><button style={btn} disabled={profileBusy} onClick={saveProfile}><Save size={16} style={{verticalAlign:"middle",marginRight:7}}/>{profileBusy?"Đang lưu…":"Lưu thông tin"}</button><small className="sol-muted">Ảnh JPG, PNG hoặc WebP, tối đa 2 MB.</small></div></div>}
+      {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><div style={{display:"grid",gap:12,maxWidth:480}}><label>Mật khẩu hiện tại</label><input className="sol-input" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/><label>Mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Ít nhất 8 ký tự"/><label>Nhập lại mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Xác nhận mật khẩu mới"/><button style={btn} disabled={passwordBusy} onClick={changePassword}>{passwordBusy?"Đang cập nhật…":"Cập nhật mật khẩu"}</button><button className="sol-action" onClick={resetPassword} disabled={busy}>Gửi liên kết đặt lại qua email</button></div></div>}
       {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
-      {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Kênh tiếp nhận báo lỗi sẽ được cấu hình tại đây. Anh có thể gửi ảnh lỗi trong cuộc trò chuyện để em kiểm tra.</p></div>}
-      {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted">Các tùy chọn tài khoản sẽ được hiển thị tại đây.</p></div>}
+      {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Mô tả lỗi gặp phải, thao tác dẫn đến lỗi và kết quả mong muốn. Yêu cầu sẽ được lưu vào hộp thư quản trị.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề lỗi</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Ví dụ: Không mở được mục nạp tiền"/><label>Mô tả chi tiết</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Các bước tái hiện lỗi, thiết bị/trình duyệt và thông báo lỗi…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("bug_report")}>{requestBusy?"Đang gửi…":"Gửi báo lỗi"}</button></div></div>}
+      {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt</h3><div style={{display:"grid",gap:18,maxWidth:560}}><div><label>Chế độ hiển thị</label><div className="sol-theme" style={{marginTop:8}}><button type="button" className={theme==="light"?"selected":""} title="Sáng" aria-label="Sáng" onClick={()=>chooseTheme("light")}><Sun size={19}/></button><button type="button" className={theme==="dark"?"selected":""} title="Tối" aria-label="Tối" onClick={()=>chooseTheme("dark")}><Moon size={19}/></button><button type="button" className={theme==="system"?"selected":""} title="Tự động" aria-label="Tự động" onClick={()=>chooseTheme("system")}><Monitor size={19}/></button></div></div><label style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> Nhận thông báo tài khoản qua email</label><button style={btn} disabled={settingsBusy} onClick={saveSettings}>{settingsBusy?"Đang lưu…":"Lưu cài đặt"}</button></div></div>}
+
       {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
       {tab==="wallet"&&<section className="sol-wallet-page">
@@ -389,7 +478,7 @@ export default function MemberPortal() {
       </section>}
       {tab==="tokens"&&<div style={panel}><h3 style={{marginTop:0}}>Gói token</h3><p className="sol-muted">Giá và định mức sẽ do quản trị viên cấu hình ở bước tiếp theo.</p></div>}
       {tab==="history"&&<div style={panel}><div className="sol-row"><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><button className="sol-action" onClick={loadWalletSummary} disabled={walletLoading}>{walletLoading?"Đang tải…":"Làm mới"}</button></div>{walletTransactions.length===0?<p className="sol-muted">Chưa có giao dịch nào.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",borderBottom:"1px solid var(--line)"}}><th style={{padding:"10px 6px"}}>Thời gian</th><th style={{padding:"10px 6px"}}>Nội dung</th><th style={{padding:"10px 6px",textAlign:"right"}}>Số tiền</th></tr></thead><tbody>{walletTransactions.map(tx=><tr key={tx.id} style={{borderBottom:"1px solid var(--line)"}}><td style={{padding:"11px 6px",whiteSpace:"nowrap"}}>{new Date(tx.createdAt).toLocaleString("vi-VN")}</td><td style={{padding:"11px 6px"}}>{tx.description|| (tx.type==="deposit"?"Nạp tiền":"Giao dịch")}</td><td style={{padding:"11px 6px",textAlign:"right",whiteSpace:"nowrap",fontWeight:700,color:tx.type==="deposit"?"#10a37f":"var(--text)"}}>{tx.type==="deposit"?"+":"−"}{money(Math.abs(tx.amountVnd))}</td></tr>)}</tbody></table></div>}</div>}
-      {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ hỗ trợ</h3><p className="sol-muted">Kênh hỗ trợ sẽ được cấu hình sau.</p></div>}
+      {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ admin</h3><p className="sol-muted">Gửi nội dung cần hỗ trợ trực tiếp đến hộp thư quản trị của hệ thống.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Anh cần hỗ trợ về…"/><label>Nội dung</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Mô tả yêu cầu cần admin hỗ trợ…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("support")}>{requestBusy?"Đang gửi…":"Gửi yêu cầu hỗ trợ"}</button></div></div>}
       {notice&&<p className="sol-muted" style={{fontSize:12,marginTop:14}}>{notice}</p>}
       <p className="sol-muted" style={{fontSize:11,marginTop:20}}>© GPT-6.2 Sol · Quản lý tài khoản và dịch vụ AI.</p>
       </section></div>}
