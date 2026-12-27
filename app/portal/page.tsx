@@ -63,6 +63,12 @@ export default function MemberPortal() {
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   useEffect(()=>{
+    const requestedNext=new URLSearchParams(window.location.search).get("next");
+    if(session?.user && requestedNext && requestedNext.startsWith("/") && !requestedNext.startsWith("//")){
+      window.location.replace(requestedNext);
+    }
+  },[session?.user?.id]);
+  useEffect(()=>{
     if(!session?.access_token || !["wallet","history","overview"].includes(tab))return;
     void loadWalletSummary();
   },[session?.access_token,tab]);
@@ -330,7 +336,7 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setTab(id);setDrawerOpen(false);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
+      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}><div className="sol-nav-head"><span>GPT-6.2 Sol</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>{nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}{logged&&<button className="sol-nav" onClick={logout}><LogOut size={18}/>Đăng xuất</button>}</aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="studio"&&<section style={{...panel,minHeight:260,display:"grid",placeContent:"center",textAlign:"center",gap:12}}><div style={{display:"grid",placeItems:"center",margin:"0 auto",width:54,height:54,borderRadius:16,background:"#123d33",color:"#70d7b7"}}><Clapperboard size={27}/></div><h2 style={{margin:0}}>Video AI Studio</h2><p className="sol-muted" style={{margin:0}}>Mở không gian tạo video riêng, không nhúng vào giao diện chat GPT.</p><a href="/video-studio/" style={{...btn,textDecoration:"none",display:"inline-flex",alignItems:"center",justifyContent:"center",gap:8}}> <Clapperboard size={17}/> Mở Video AI Studio</a></section>}
       {tab==="settings"&&<div style={panel}><h3 style={{marginTop:0}}>Cài đặt giao diện</h3><p className="sol-muted">Chọn chế độ hiển thị cho ứng dụng.</p><div className="sol-theme">{([[ "light",Sun,"Sáng"],["dark",Moon,"Tối"],["system",Monitor,"Tự động"]] as const).map(([v,I,label])=><button key={v} className={theme===v?"selected":""} onClick={()=>chooseTheme(v)}><I size={17}/><span style={{fontSize:12,marginLeft:5}}>{label}</span></button>)}</div></div>}
