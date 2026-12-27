@@ -217,9 +217,10 @@ export default function MemberPortal() {
   };
   const resetPassword=async()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel.");return;}
-    if(!email.trim()){setNotice("Nhập email để nhận liên kết đặt lại mật khẩu.");return;}
+    const resetEmail=(session?.user.email||email).trim();
+    if(!resetEmail){setNotice("Không xác định được email nhận liên kết đặt lại mật khẩu.");return;}
     setBusy(true);
-    const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo:window.location.origin+"/portal"});
+    const {error}=await supabase.auth.resetPasswordForEmail(resetEmail,{redirectTo:window.location.origin+"/portal/?tab=password"});
     setNotice(error?error.message:"Đã gửi email đặt lại mật khẩu nếu địa chỉ tồn tại trong hệ thống.");
     setBusy(false);
   };
