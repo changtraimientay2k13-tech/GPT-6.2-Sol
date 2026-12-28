@@ -137,10 +137,12 @@ export default function MemberPortal() {
       const {data,error:readError}=await supabase.from("profiles").select("preferences").eq("id",session.user.id).maybeSingle();
       if(readError)throw readError;
       const old=(data?.preferences&&typeof data.preferences==="object"?data.preferences:{}) as Record<string,unknown>;
-      const {error}=await supabase.from("profiles").update({preferences:{...old,[keyName]:value},updated_at:new Date().toISOString()}).eq("id",session.user.id);
+      const {data:updated,error}=await supabase.from("profiles").update({preferences:{...old,[keyName]:value},updated_at:new Date().toISOString()}).eq("id",session.user.id).select("id").maybeSingle();
       if(error)throw error;
+      if(!updated)throw new Error("Không tìm thấy hồ sơ để đồng bộ cài đặt. Vui lòng đăng nhập lại.");
     }catch(error){
-      setSettingsFeedback({kind:"error",text:error instanceof Error?error.message:"Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này."});
+      const detail=error&&typeof error==="object"&&"message" in error?String((error as {message?:unknown}).message||""):"";
+      setSettingsFeedback({kind:"error",text:detail||"Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này."});
     }
   };
   const chooseTheme=(v:Theme)=>{
@@ -199,15 +201,15 @@ export default function MemberPortal() {
       const {data:existing,error:readError}=await supabase.from("profiles").select("preferences").eq("id",session.user.id).maybeSingle();
       if(readError)throw readError;
       const oldPrefs=(existing?.preferences&&typeof existing.preferences==="object"?existing.preferences:{}) as Record<string,unknown>;
-      const preferences={...oldPrefs,email_notifications:emailNotifications,language,developer_mode:developerMode,theme:dark?"dark":"light"};
+      const preferences={...oldPrefs,email_notifications:emailNotifications,language,developer_mode:developerMode,theme};
       const {data:updated,error}=await supabase.from("profiles").update({preferences,updated_at:new Date().toISOString()}).eq("id",session.user.id).select("id").maybeSingle();
       if(error)throw error;
       if(!updated)throw new Error("Không tìm thấy hồ sơ để lưu. Vui lòng đăng xuất rồi đăng nhập lại.");
       localStorage.setItem("sol-language",language);
       localStorage.setItem("sol-developer-mode",String(developerMode));
-      localStorage.setItem("sol-portal-theme",dark?"dark":"light");
+      localStorage.setItem("sol-portal-theme",theme);
       window.dispatchEvent(new CustomEvent("sol-language-change",{detail:language}));
-      window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:dark?"dark":"light"}));
+      window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:theme}));
       setSettingsFeedback({kind:"success",text:"Đã lưu cài đặt thành công."});
     }catch(e){
       setSettingsFeedback({kind:"error",text:e instanceof Error?e.message:"Không lưu được cài đặt. Vui lòng thử lại."});
@@ -564,7 +566,7 @@ export default function MemberPortal() {
       {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><div style={{display:"grid",gap:12,maxWidth:480}}><label>Mật khẩu hiện tại</label><input className="sol-input" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/><label>Mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Ít nhất 8 ký tự"/><label>Nhập lại mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Xác nhận mật khẩu mới"/><button style={btn} disabled={passwordBusy} onClick={changePassword}>{passwordBusy?"Đang cập nhật…":"Cập nhật mật khẩu"}</button><button className="sol-action" onClick={resetPassword} disabled={busy}>Gửi liên kết đặt lại qua email</button></div></div>}
       {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
       {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Mô tả lỗi gặp phải, thao tác dẫn đến lỗi và kết quả mong muốn. Yêu cầu sẽ được lưu vào hộp thư quản trị.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề lỗi</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Ví dụ: Không mở được mục nạp tiền"/><label>Mô tả chi tiết</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Các bước tái hiện lỗi, thiết bị/trình duyệt và thông báo lỗi…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("bug_report")}>{requestBusy?"Đang gửi…":"Gửi báo lỗi"}</button></div></div>}
-      {tab==="settings"&&<div style={{...panel,maxWidth:760}}><h3 style={{marginTop:0}}>Cài đặt</h3><div style={{display:"grid",gap:22}}>
+      {tab==="settings"&&<div style={{...panel,maxWidth:760}}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted" style={{fontSize:13,marginTop:-8}}>Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.</p><div style={{display:"grid",gap:22}}>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>GIAO DIỆN</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Moon size={21}/> Chế độ tối</span><input type="checkbox" checked={dark} onChange={e=>chooseTheme(e.target.checked?"dark":"light")}/></label></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>DEV</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Code2 size={21}/> Chế độ nhà phát triển</span><input type="checkbox" checked={developerMode} onChange={e=>setDeveloperMode(e.target.checked)}/></label></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>NGÔN NGỮ</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["vi","Tiếng Việt"],["en","English"]].map(([value,label])=><button key={value} type="button" onClick={()=>changeLanguage(value as "vi"|"en")} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",padding:16,border:0,borderBottom:value==="vi"?"1px solid var(--line)":0,background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<span style={{color:language===value?"#1684ef":"var(--muted)"}}>{language===value?"●":"○"}</span></button>)}</div></section>
