@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getSupabaseBrowserClient } from "../lib/supabase/client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
+import { observeSolTranslations } from "../lib/i18n";
 import {
   Plus,
   MessageSquare,
@@ -154,6 +155,8 @@ export default function Home() {
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => observeSolTranslations(), []);
+
   useEffect(() => {
     let alive = true;
     let unsubscribe: (() => void) | undefined;
@@ -182,7 +185,7 @@ export default function Home() {
         }
       }
       const savedTheme = localStorage.getItem("sol-portal-theme") || localStorage.getItem("mygpt-theme");
-      if (savedTheme) setDark(savedTheme === "dark");
+      if (savedTheme) setDark(savedTheme !== "light");
       const savedLanguage = localStorage.getItem("sol-language");
       if (savedLanguage === "vi" || savedLanguage === "en") document.documentElement.lang = savedLanguage;
       if (window.innerWidth <= 768) {
