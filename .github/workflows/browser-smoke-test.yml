@@ -1,0 +1,63 @@
+name: Browser smoke test
+on:
+  push:
+    branches:
+      - feature/member-portal-wallet
+    paths:
+      - ".github/workflows/browser-smoke-test.yml"
+      - "tests/browser-smoke.cjs"
+      - "app/**"
+      - "components/**"
+      - "lib/**"
+      - "package.json"
+      - "next.config.ts"
+      - "tsconfig.json"
+
+concurrency:
+  group: browser-smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    name: Playwright browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install app dependencies
+        run: npm install
+      - name: Install Playwright
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Build app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder-key
+        run: npm run build
+      - name: Start app
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://build-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: build-only-placeholder-key
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/next.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat /tmp/next.log
+          exit 1
+      - name: Test pages and navigation
+        run: node tests/browser-smoke.cjs
+      - name: Upload browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-smoke-evidence
+          path: |
+            test-results/
+            /tmp/next.log
+          if-no-files-found: warn
