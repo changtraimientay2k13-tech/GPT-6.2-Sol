@@ -72,7 +72,7 @@ const translations: Record<string,string> = {
   "Tương đương":"Equivalent to","giá đã giảm 30%.":"30% discounted price.",
   "Đang tải danh sách model từ A6API...":"Loading models from A6API...",
   "Chưa nhận được model video. Cần xác minh danh mục model/endpoint của A6API.":"No video models received. Verify the A6API model catalog/endpoint.",
-  "Cần admin đối soát":"Requires administrator review"
+  "Cần admin đối soát":"Requires administrator review",
   "Giá phải được cấu hình từ bảng giá đã xác minh của A6API. Không gửi lại tác vụ nếu lần trước chưa rõ trạng thái để tránh phát sinh phí trùng.":"Prices must match the verified A6API price list. Do not resubmit a task with an unknown status to avoid duplicate charges.",
   "Không tải được ảnh. Kiểm tra cấu hình kho ảnh avatars:":"Could not upload the image. Check the avatars storage configuration:",
   "Đã cập nhật hồ sơ thành công.":"Profile updated successfully.",
