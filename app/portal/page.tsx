@@ -59,6 +59,8 @@ export default function MemberPortal() {
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
 
   useEffect(()=>{
+    const savedLanguage=localStorage.getItem("sol-language");
+    if(savedLanguage==="vi"||savedLanguage==="en"){setLanguage(savedLanguage);document.documentElement.lang=savedLanguage;}
     const saved=(localStorage.getItem("sol-portal-theme") as Theme)||"system";
     setTheme(saved);
     const media=window.matchMedia("(prefers-color-scheme: dark)");
@@ -126,7 +128,24 @@ export default function MemberPortal() {
   useEffect(()=>{
     if(drawerOpen && logged && tab!=="wallet") void loadWalletSummary();
   },[drawerOpen,logged,tab,session?.access_token]);
-  const chooseTheme=(v:Theme)=>{setTheme(v);localStorage.setItem("sol-portal-theme",v);setDark(v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches));};
+  const persistPreference=async(keyName:string,value:unknown)=>{
+    if(!supabase||!session?.user)return;
+    try{
+      const {data,error:readError}=await supabase.from("profiles").select("preferences").eq("id",session.user.id).maybeSingle();
+      if(readError)throw readError;
+      const old=(data?.preferences&&typeof data.preferences==="object"?data.preferences:{}) as Record<string,unknown>;
+      const {error}=await supabase.from("profiles").update({preferences:{...old,[keyName]:value},updated_at:new Date().toISOString()}).eq("id",session.user.id);
+      if(error)throw error;
+    }catch(error){
+      setSettingsFeedback({kind:"error",text:error instanceof Error?error.message:"Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này."});
+    }
+  };
+  const chooseTheme=(v:Theme)=>{
+    setTheme(v);localStorage.setItem("sol-portal-theme",v);
+    const isDark=v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setDark(isDark);window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:v}));
+    void persistPreference("theme",v);
+  };
   const saveProfile=async()=>{
     if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
     const name=profileName.trim();
@@ -166,7 +185,11 @@ export default function MemberPortal() {
     }catch(e){setNotice(e instanceof Error?e.message:"Không thể đổi mật khẩu.");}
     finally{setPasswordBusy(false);}
   };
-  const changeLanguage=(value:"vi"|"en")=>{setLanguage(value);localStorage.setItem("sol-language",value);window.dispatchEvent(new CustomEvent("sol-language-change",{detail:value}));};
+  const changeLanguage=(value:"vi"|"en")=>{
+    setLanguage(value);localStorage.setItem("sol-language",value);document.documentElement.lang=value;
+    window.dispatchEvent(new CustomEvent("sol-language-change",{detail:value}));
+    void persistPreference("language",value);
+  };
   const saveSettings=async()=>{
     if(!supabase||!session?.user){setSettingsFeedback({kind:"error",text:"Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại."});return;}
     setSettingsBusy(true);setSettingsFeedback(null);
