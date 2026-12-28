@@ -6,7 +6,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{id:string}>}){
  const user=await getAuthenticatedUser(req);
  if(!user)return NextResponse.json({error:"Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại."},{status:401});
  const key=process.env.A6API_API_KEY,base=(process.env.A6API_BASE_URL||"https://api-a6api.asia/v1").replace(/\/+$/,"");
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!key)return NextResponse.json({error:"Máy chủ chưa cấu hình A6API_API_KEY."},{status:503});
  if(!url||!service)return NextResponse.json({error:"Máy chủ chưa cấu hình Supabase."},{status:503});
  const {id}=await ctx.params;if(!id||id.includes("/"))return NextResponse.json({error:"Mã tác vụ không hợp lệ."},{status:400});
