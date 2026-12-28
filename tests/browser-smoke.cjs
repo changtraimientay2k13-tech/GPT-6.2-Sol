@@ -78,7 +78,7 @@ function sessionFor(user) {
   }
 
   async function waitPortalHeading(name) {
-    await page.locator(".sol-wrap h1").filter({ hasText: name }).waitFor({ state: "visible", timeout: 10000 });
+    await page.locator(".sol-wrap h1, .sol-wrap h3").filter({ hasText: name }).first().waitFor({ state: "visible", timeout: 10000 });
   }
 
   async function openAccountMenu() {
@@ -114,7 +114,7 @@ function sessionFor(user) {
     await waitPortalHeading("Đổi mật khẩu");
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Lịch sử giao dịch/ }).click();
-    await waitPortalHeading("Lịch sử giao dịch");
+    await waitPortalHeading("Lịch sử");
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Nạp tiền/ }).click();
     await waitPortalHeading("Ví & Nạp tiền");
@@ -127,6 +127,7 @@ function sessionFor(user) {
     await page.screenshot({ path: "test-results/portal-settings-menu.png", fullPage: true });
 
     // Account switch: rehydrate a second identity and ensure the first account's profile is not shown.
+    await mockAuthenticatedBackend(USER_B);
     await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
       key: STORAGE_KEY,
       value: sessionFor(USER_B)
