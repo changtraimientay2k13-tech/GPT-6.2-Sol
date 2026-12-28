@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { observeSolTranslations } from "../lib/i18n";
+import { VIDEO_PRICE_VND, videoTokenCost } from "../lib/video-pricing";
 import {
   Plus,
   MessageSquare,
@@ -24,6 +25,7 @@ import {
   ChevronRight,
   LogIn,
   UserRound,
+  Tags,
 } from "lucide-react";
 
 type Attachment = {
@@ -146,6 +148,7 @@ export default function Home() {
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const [priceListOpen, setPriceListOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -630,6 +633,11 @@ export default function Home() {
         </div>
 
         <div className="sidebar-bottom">
+          <button type="button" className="sidebar-price-button" onClick={() => setPriceListOpen(true)}>
+            <Tags size={17} />
+            <span>Bảng giá Video AI</span>
+            <ChevronRight size={16} />
+          </button>
           <div className="model-chip">
             <span className="status-dot" />
             <span>GPT-6.2 Sol</span>
@@ -656,6 +664,25 @@ export default function Home() {
             <div className="guest-drawer-footer"><strong><Sparkles size={17}/> GPT-6.2 Sol</strong><span>Sáng tạo không giới hạn <span className="guest-heart">♥</span></span></div>
           </aside>
         </>
+      )}
+      {priceListOpen && (
+        <div className="video-price-overlay" role="presentation" onClick={() => setPriceListOpen(false)}>
+          <section className="video-price-dialog" role="dialog" aria-modal="true" aria-labelledby="video-price-title" onClick={(event) => event.stopPropagation()}>
+            <header className="video-price-header">
+              <div><span className="video-price-eyebrow">VIDEO AI STUDIO</span><h2 id="video-price-title">Bảng giá Video AI</h2><p>18 model · Đã giảm 30% · 1 Token = 250đ</p></div>
+              <button type="button" aria-label="Đóng bảng giá" onClick={() => setPriceListOpen(false)}><X size={21}/></button>
+            </header>
+            <div className="video-price-list">
+              {Object.entries(VIDEO_PRICE_VND).map(([name, price]) => (
+                <div className="video-price-row" key={name}>
+                  <span>{name.replace(/\b\w/g, (letter) => letter.toUpperCase())}</span>
+                  <strong>{price.toLocaleString("vi-VN")}đ<small>{videoTokenCost(price).toLocaleString("vi-VN")} Token</small></strong>
+                </div>
+              ))}
+            </div>
+            <footer className="video-price-footer">Giá tính theo mỗi lượt tạo video. Số Token được làm tròn lên.</footer>
+          </section>
+        </div>
       )}
       <section className="main-panel">
         <header className="topbar">
