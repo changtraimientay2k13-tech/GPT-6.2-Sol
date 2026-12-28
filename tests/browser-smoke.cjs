@@ -143,7 +143,7 @@ function sessionFor(user) {
     await page.getByRole("button", { name: "Mở menu tài khoản" }).click();
     await page.getByRole("complementary", { name: "Menu tài khoản" }).waitFor({ state: "visible" });
     await page.getByRole("link", { name: /Chỉnh sửa thông tin/ }).click();
-    await page.waitForURL(url => url.pathname === "/portal/" && url.search.includes("tab=profile"), { timeout: 10000 });
+    await page.waitForURL(url => (url.pathname === "/portal" || url.pathname === "/portal/") && url.search.includes("tab=profile"), { timeout: 10000 });
     await waitPortalHeading("Chỉnh sửa thông tin");
     await page.screenshot({ path: "test-results/video-studio-account-menu.png", fullPage: true });
 
