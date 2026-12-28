@@ -181,16 +181,33 @@ export default function Home() {
           }
         }
       }
-      const savedTheme = localStorage.getItem("mygpt-theme");
-      if (savedTheme) {
-        setDark(savedTheme === "dark");
-      }
+      const savedTheme = localStorage.getItem("sol-portal-theme") || localStorage.getItem("mygpt-theme");
+      if (savedTheme) setDark(savedTheme === "dark");
+      const savedLanguage = localStorage.getItem("sol-language");
+      if (savedLanguage === "vi" || savedLanguage === "en") document.documentElement.lang = savedLanguage;
       if (window.innerWidth <= 768) {
         setSidebarOpen(false);
       }
     } catch {}
     setReady(true);
     return () => { alive = false; unsubscribe?.(); };
+  }, []);
+
+  useEffect(() => {
+    const applyTheme = (event: Event) => {
+      const value = (event as CustomEvent<string>).detail || localStorage.getItem("sol-portal-theme") || "dark";
+      setDark(value === "dark");
+    };
+    const applyLanguage = (event: Event) => {
+      const value = (event as CustomEvent<string>).detail;
+      if (value === "vi" || value === "en") document.documentElement.lang = value;
+    };
+    window.addEventListener("sol-theme-change", applyTheme);
+    window.addEventListener("sol-language-change", applyLanguage);
+    return () => {
+      window.removeEventListener("sol-theme-change", applyTheme);
+      window.removeEventListener("sol-language-change", applyLanguage);
+    };
   }, []);
 
   useEffect(() => {
@@ -217,6 +234,7 @@ export default function Home() {
   useEffect(() => {
     if (ready) {
       localStorage.setItem("mygpt-theme", dark ? "dark" : "light");
+      localStorage.setItem("sol-portal-theme", dark ? "dark" : "light");
     }
   }, [dark, ready]);
 
