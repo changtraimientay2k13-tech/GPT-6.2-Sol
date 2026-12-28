@@ -77,7 +77,7 @@ function sessionFor(user) {
     });
   }
 
-  async function openAccountMenu() {
+  async function waitPortalHeading(name) {\n    await page.locator(".sol-wrap h1").filter({ hasText: name }).waitFor({ state: "visible", timeout: 10000 });\n  }\n\n  async function openAccountMenu() {
     await page.getByRole("button", { name: "Mở menu" }).click();
     await page.locator(".sol-side.open").waitFor({ state: "visible" });
   }
@@ -101,23 +101,23 @@ function sessionFor(user) {
     await mockAuthenticatedBackend(USER_A);
     await seedSession(USER_A);
     await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible", timeout: 15000 });
+    await waitPortalHeading("Chỉnh sửa thông tin");
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account A") failures.push("Account A profile did not load correctly");
     await page.screenshot({ path: "test-results/portal-profile-account-a.png", fullPage: true });
 
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Đổi mật khẩu/ }).click();
-    await page.getByRole("heading", { name: "Đổi mật khẩu" }).waitFor({ state: "visible" });
+    await waitPortalHeading("Đổi mật khẩu");
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Lịch sử giao dịch/ }).click();
-    await page.getByRole("heading", { name: "Lịch sử giao dịch" }).waitFor({ state: "visible" });
+    await waitPortalHeading("Lịch sử giao dịch");
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Nạp tiền/ }).click();
-    await page.getByRole("heading", { name: "Ví & Nạp tiền" }).waitFor({ state: "visible" });
+    await waitPortalHeading("Ví & Nạp tiền");
     await openAccountMenu();
     if (!(await page.locator(".sol-side.open").getByText("Danh mục").count())) failures.push("Wallet page did not show its dedicated menu");
     await page.locator(".sol-side.open").getByRole("button", { name: /Cài đặt/ }).click();
-    await page.getByRole("heading", { name: "Cài đặt" }).waitFor({ state: "visible" });
+    await waitPortalHeading("Cài đặt");
     await openAccountMenu();
     if (!(await page.locator(".sol-side.open").getByText("Tài khoản").count())) failures.push("Non-wallet page did not return to the account menu");
     await page.screenshot({ path: "test-results/portal-settings-menu.png", fullPage: true });
