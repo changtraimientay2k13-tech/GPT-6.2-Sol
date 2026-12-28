@@ -61,29 +61,48 @@ export default function VideoStudio(){
     setAccountEmail(user.email||"");
     setAccountName(String(user.user_metadata?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split("@")[0]||"Thành viên"));
     setAccountAvatar(String(user.user_metadata?.avatar_url||user.user_metadata?.picture||""));
-    const [{data:profile},{data:wallet}]=await Promise.all([
-     supabase.from("profiles").select("display_name,avatar_url").eq("id",user.id).maybeSingle(),
-     supabase.from("wallets").select("token_balance").eq("user_id",user.id).maybeSingle()
-    ]);
-    if(!alive||activeUserId!==user.id)return;
-    if(profile?.display_name)setAccountName(profile.display_name);
-    if(profile?.avatar_url)setAccountAvatar(profile.avatar_url);
-    if(wallet&&typeof wallet.token_balance==="number")setTokenBalance(wallet.token_balance);
-    try{
-     const hr=await fetch("/api/video/history",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
-     const hd=await hr.json();
-     if(hr.ok&&alive&&activeUserId===user.id){
-      const restored:Job[]=(hd.jobs||[]).map((j:any)=>({id:j.id,recordId:j.recordId,rootId:j.rootId,providerJobId:j.providerJobId,model:j.model,prompt:j.prompt,status:j.status,videoUrl:j.videoUrl,createdAt:j.createdAt,tokenCost:j.tokenCost,retryNumber:j.retryNumber,retryAvailable:j.retryAvailable,retryCost:j.retryCost}));
-      setJobs(restored);
-      restored.filter(j=>j.providerJobId&&!j.videoUrl&&!["completed","succeeded","success","failed","error","cancelled"].includes(j.status.toLowerCase())).forEach(j=>void poll(j,token));
+    // Authentication is complete. Never block the whole Studio UI on profile,
+    // wallet, history, or provider API requests; those services may be slow.
+    setLoading(false);
+    void (async()=>{
+     const [{data:profile},{data:wallet}]=await Promise.all([
+      supabase.from("profiles").select("display_name,avatar_url").eq("id",user.id).maybeSingle(),
+      supabase.from("wallets").select("token_balance").eq("user_id",user.id).maybeSingle()
+     ]);
+     if(!alive||activeUserId!==user.id)return;
+     if(profile?.display_name)setAccountName(profile.display_name);
+     if(profile?.avatar_url)setAccountAvatar(profile.avatar_url);
+     if(wallet&&typeof wallet.token_balance==="number")setTokenBalance(wallet.token_balance);
+    })().catch(()=>{});
+    void (async()=>{
+     try{
+      const hr=await fetch("/api/video/history",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+      const hd=await hr.json();
+      if(hr.ok&&alive&&activeUserId===user.id){
+       const restored:Job[]=(hd.jobs||[]).map((j:any)=>({id:j.id,recordId:j.recordId,rootId:j.rootId,providerJobId:j.providerJobId,model:j.model,prompt:j.prompt,status:j.status,videoUrl:j.videoUrl,createdAt:j.createdAt,tokenCost:j.tokenCost,retryNumber:j.retryNumber,retryAvailable:j.retryAvailable,retryCost:j.retryCost}));
+       setJobs(restored);
+       restored.filter(j=>j.providerJobId&&!j.videoUrl&&!["completed","succeeded","success","failed","error","cancelled"].includes(j.status.toLowerCase())).forEach(j=>void poll(j,token));
+      }
+     }catch{}
+    })();
+    void (async()=>{
+     try{
+      const r=await fetch(`${API_BASE_URL}/api/video/models`,{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+      const d=await r.json();
+      if(!r.ok)throw Error(d.error||"Không tải được model");
+      if(alive&&activeUserId===user.id){
+       const available=d.models?.length?d.models:Object.entries(VIDEO_PRICE_VND).map(([id,priceVnd])=>({id,priceVnd,tokenCost:videoTokenCost(priceVnd)}));
+       setModels(available);if(available.length)setModel(current=>current||available[0].id);
+       if(!d.models?.length)setError(d.error||"A6API chưa trả danh sách model; đang hiển thị 18 model/giá đã cấu hình để anh chọn.");
+      }
+     }catch(e){
+      if(alive&&activeUserId===user.id){
+       const configured=Object.entries(VIDEO_PRICE_VND).map(([id,priceVnd])=>({id,priceVnd,tokenCost:videoTokenCost(priceVnd)}));
+       setModels(configured);if(configured.length)setModel(current=>current||configured[0].id);
+       setError((e instanceof Error?e.message:"Không tải được model")+" · Đang hiển thị bảng 18 model/giá đã cấu hình.");
+      }
      }
-    }catch{}
-    try{
-     const r=await fetch(`${API_BASE_URL}/api/video/models`,{headers:{Authorization:`Bearer ${token}`}});
-     const d=await r.json();
-     if(!r.ok)throw Error(d.error||"Không tải được model");
-     if(alive&&activeUserId===user.id){const available=d.models?.length?d.models:Object.entries(VIDEO_PRICE_VND).map(([id,priceVnd])=>({id,priceVnd,tokenCost:videoTokenCost(priceVnd)}));setModels(available);if(available.length)setModel((current)=>current||available[0].id);if(!d.models?.length)setError(d.error||"A6API chưa trả danh sách model; đang hiển thị 18 model và giá đã cấu hình để anh chọn.");}
-    }catch(e){if(alive&&activeUserId===user.id){const configured=Object.entries(VIDEO_PRICE_VND).map(([id,priceVnd])=>({id,priceVnd,tokenCost:videoTokenCost(priceVnd)}));setModels(configured);if(configured.length)setModel((current)=>current||configured[0].id);setError((e instanceof Error?e.message:"Không tải được model")+" · Đang hiển thị bảng 18 model/giá đã cấu hình.");}}
+    })();
    }catch(e){
     if(alive){setError(e instanceof Error?e.message:"Không kiểm tra được phiên đăng nhập.");setLoading(false);}
    }finally{if(alive)setLoading(false);}
