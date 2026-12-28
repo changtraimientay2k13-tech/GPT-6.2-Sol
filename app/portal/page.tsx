@@ -5,14 +5,15 @@ import type { CSSProperties } from "react";
 import { Wallet, KeyRound, Coins, History, Headset, Sun, Moon, Monitor, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert, Mail, Phone, MessageCircle, ChevronRight, Code2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
+import { observeSolTranslations } from "../../lib/i18n";
 
-type Theme = "light" | "dark" | "system";
+type Theme = "light" | "dark";
 type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
 const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(n);
 
 export default function MemberPortal() {
-  const [theme,setTheme]=useState<Theme>("system");
+  const [theme,setTheme]=useState<Theme>("dark");
   const [dark,setDark]=useState(false);
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
@@ -61,15 +62,11 @@ export default function MemberPortal() {
   useEffect(()=>{
     const savedLanguage=localStorage.getItem("sol-language");
     if(savedLanguage==="vi"||savedLanguage==="en"){setLanguage(savedLanguage);document.documentElement.lang=savedLanguage;}
-    const saved=(localStorage.getItem("sol-portal-theme") as Theme)||"system";
+    const saved=localStorage.getItem("sol-portal-theme")==="light"?"light":"dark";
     setTheme(saved);
-    const media=window.matchMedia("(prefers-color-scheme: dark)");
-    const apply=()=>setDark(saved==="dark"||(saved==="system"&&media.matches));
-    apply();
-    const listener=()=>{if((localStorage.getItem("sol-portal-theme")||"system")==="system")setDark(media.matches)};
-    media.addEventListener("change",listener);
-    return()=>media.removeEventListener("change",listener);
+    setDark(saved==="dark");
   },[]);
+  useEffect(()=>observeSolTranslations(),[]);
   useEffect(()=>{
     const requestedTab=new URLSearchParams(window.location.search).get("tab");
     const aliases:Record<string,string>={transactions:"history"};
@@ -114,8 +111,14 @@ export default function MemberPortal() {
       setProfileAvatar(String(data?.avatar_url||session.user.user_metadata?.avatar_url||""));
       const prefs=data?.preferences as {email_notifications?:boolean;language?:"vi"|"en";developer_mode?:boolean;theme?:"dark"|"light"}|null;
       if(typeof prefs?.email_notifications==="boolean")setEmailNotifications(prefs.email_notifications);
-      if(prefs?.theme==="dark"||prefs?.theme==="light"){chooseTheme(prefs.theme);}
-      if(prefs?.language==="vi"||prefs?.language==="en"){setLanguage(prefs.language);localStorage.setItem("sol-language",prefs.language);}
+      if(prefs?.theme==="dark"||prefs?.theme==="light"){
+        setTheme(prefs.theme);setDark(prefs.theme==="dark");localStorage.setItem("sol-portal-theme",prefs.theme);
+        window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:prefs.theme}));
+      }
+      if(prefs?.language==="vi"||prefs?.language==="en"){
+        setLanguage(prefs.language);localStorage.setItem("sol-language",prefs.language);document.documentElement.lang=prefs.language;
+        window.dispatchEvent(new CustomEvent("sol-language-change",{detail:prefs.language}));
+      }
       if(typeof prefs?.developer_mode==="boolean")setDeveloperMode(prefs.developer_mode);
       else setDeveloperMode(localStorage.getItem("sol-developer-mode")==="true");
     })();
@@ -141,9 +144,8 @@ export default function MemberPortal() {
     }
   };
   const chooseTheme=(v:Theme)=>{
-    setTheme(v);localStorage.setItem("sol-portal-theme",v);
-    const isDark=v==="dark"||(v==="system"&&window.matchMedia("(prefers-color-scheme: dark)").matches);
-    setDark(isDark);window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:v}));
+    setTheme(v);setDark(v==="dark");localStorage.setItem("sol-portal-theme",v);
+    window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:v}));
     void persistPreference("theme",v);
   };
   const saveProfile=async()=>{
@@ -496,6 +498,27 @@ export default function MemberPortal() {
       .sol-portal h1,.sol-portal h2,.sol-portal h3{color:#3ce6ed}
       .sol-portal table th,.sol-portal table td{border-color:rgba(20,218,226,.2)!important;color:#dff8fb}
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
+    
+      /* Live light theme: preserve the existing account layout and keep the wallet intentionally dark. */
+      .sol-portal:not(.dark){
+        --bg:#f4f8f8!important;--card:#ffffff!important;--text:#172b32!important;
+        --muted:#607780!important;--line:#d6e4e7!important;--soft:#e7f5f4!important;
+        background:linear-gradient(155deg,#f7fbfc 0%,#edf5f6 100%)!important;color:#172b32!important;
+      }
+      .sol-portal:not(.dark) .sol-wrap{color:#172b32!important}
+      .sol-portal:not(.dark) .sol-header-title,.sol-portal:not(.dark) h1,.sol-portal:not(.dark) h2,.sol-portal:not(.dark) h3{color:#087c78!important}
+      .sol-portal:not(.dark) .sol-stat,.sol-portal:not(.dark) .sol-auth{background:#fff!important;border:1px solid #d6e4e7!important;box-shadow:0 8px 24px rgba(16,65,75,.07)!important;color:#172b32!important}
+      .sol-portal:not(.dark) .sol-input{background:#fff!important;border-color:#bfd3d8!important;color:#172b32!important}
+      .sol-portal:not(.dark) .sol-input::placeholder{color:#7b9299!important}
+      .sol-portal:not(.dark) .sol-action{background:#edf7f7!important;border-color:#c5dcdf!important;color:#17434a!important}
+      .sol-portal:not(.dark) .sol-muted{color:#607780!important}
+      .sol-portal:not(.dark) table th,.sol-portal:not(.dark) table td{color:#23434a!important}
+      .sol-portal:not(.dark) .sol-head{border-bottom-color:#d3e3e6!important}
+      .sol-portal:not(.dark) .sol-side{background:linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)!important;color:#e8fbff!important}
+      .sol-portal:not(.dark) .sol-account-profile strong,.sol-portal:not(.dark) .sol-account-link{color:#d7f4f7!important}
+      .sol-portal:not(.dark) .sol-account-nav .sol-account-link.active{color:#55f2f2!important}
+      .sol-portal:not(.dark) .sol-menu{background:linear-gradient(145deg,#0b2b3a,#071b27)!important;color:#26edf0!important}
+      @media(prefers-reduced-motion:no-preference){.sol-portal{transition:background .18s ease,color .18s ease}}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
