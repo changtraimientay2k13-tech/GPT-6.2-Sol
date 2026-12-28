@@ -25,19 +25,23 @@ export default function VideoStudio(){
    const supabase=getSupabaseBrowserClient();
    if(!supabase){window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;}
    const clearAccountState=()=>{
-    setAccessToken("");setJobs([]);setModels([]);setModel("");setTokenBalance(null);
+    setAccountOpen(false);setBusy(false);setAccessToken("");setJobs([]);setModels([]);setModel("");setTokenBalance(null);
     setAccountName("");setAccountEmail("");setAccountAvatar("");setError("");
    };
    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
-    if(event==="SIGNED_OUT"||!nextSession){
+    // Only a real sign-out ends this page. Other auth events with a null session
+    // must not leave the UI in a half-cleared state.
+    if(event==="SIGNED_OUT"){
      activeUserId=null;clearAccountState();
      window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;
     }
+    if(!nextSession)return;
     const nextUserId=nextSession.user.id;
     if(activeUserId&&nextUserId!==activeUserId){
-     clearAccountState();
+     // A different account must never inherit the previous account's UI/data.
+     clearAccountState();setLoading(true);
      activeUserId=nextUserId;
-     window.location.replace("/video-studio/");
+     window.location.replace("/video-studio/?account_switch=1");
      return;
     }
     activeUserId=nextUserId;
