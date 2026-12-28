@@ -108,6 +108,13 @@ function sessionFor(user) {
     await waitPortalHeading("Chỉnh sửa thông tin");
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account A") failures.push("Account A profile did not load correctly");
     await page.screenshot({ path: "test-results/portal-profile-account-a.png", fullPage: true });
+    const themeA = await page.locator("main.sol-portal").evaluate(el => ({
+      background: getComputedStyle(el).backgroundColor,
+      accent: getComputedStyle(el).getPropertyValue("--accent").trim(),
+      card: getComputedStyle(el).getPropertyValue("--card").trim(),
+      line: getComputedStyle(el).getPropertyValue("--line").trim()
+    }));
+    if (await page.getByText("Đang kiểm tra tài khoản", { exact: false }).count()) failures.push("Account A remained blocked by the account-check screen");
 
     await openAccountMenu();
     await page.locator(".sol-side.open").getByRole("button", { name: /Đổi mật khẩu/ }).click();
@@ -136,10 +143,26 @@ function sessionFor(user) {
     await waitPortalHeading("Chỉnh sửa thông tin");
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account B") failures.push("Account switch retained the previous account profile");
     await page.screenshot({ path: "test-results/portal-profile-account-b.png", fullPage: true });
+    const themeB = await page.locator("main.sol-portal").evaluate(el => ({
+      background: getComputedStyle(el).backgroundColor,
+      accent: getComputedStyle(el).getPropertyValue("--accent").trim(),
+      card: getComputedStyle(el).getPropertyValue("--card").trim(),
+      line: getComputedStyle(el).getPropertyValue("--line").trim()
+    }));
+    if (JSON.stringify(themeA) !== JSON.stringify(themeB)) failures.push("App theme changed after switching from account A to account B");
+    if (await page.getByText("Đang kiểm tra tài khoản", { exact: false }).count()) failures.push("Account B remained blocked by the account-check screen");
+    const blockedButtons = await page.locator("main.sol-portal button:visible").evaluateAll(nodes => nodes.filter(node => node.disabled || getComputedStyle(node).pointerEvents === "none").map(node => node.textContent?.trim() || node.getAttribute("aria-label") || "unnamed"));
+    if (blockedButtons.length) failures.push("Visible portal buttons were disabled after account switch: " + blockedButtons.join(", "));
+    await openAccountMenu();
+    const accountMenuButtons = page.locator(".sol-side.open button:visible");
+    const disabledMenuButtons = await accountMenuButtons.evaluateAll(nodes => nodes.filter(node => node.disabled).map(node => node.textContent?.trim() || "unnamed"));
+    if (disabledMenuButtons.length) failures.push("Account menu buttons disabled after account switch: " + disabledMenuButtons.join(", "));
+    await page.screenshot({ path: "test-results/account-b-menu-after-switch.png", fullPage: true });
 
     // Authenticated Video Studio menu routes back into the correct portal page.
     await page.goto("http://127.0.0.1:3000/video-studio/", { waitUntil: "domcontentloaded" });
     await page.locator("main.studio-page").waitFor({ state: "visible", timeout: 15000 });
+    if (await page.getByText("Đang kiểm tra tài khoản", { exact: false }).count()) failures.push("Video Studio still displays the blocking account-check screen");
     await page.getByRole("button", { name: "Mở menu tài khoản" }).click();
     await page.getByRole("complementary", { name: "Menu tài khoản" }).waitFor({ state: "visible" });
     await page.getByRole("link", { name: /Chỉnh sửa thông tin/ }).click();
