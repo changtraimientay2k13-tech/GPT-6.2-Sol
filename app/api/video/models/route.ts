@@ -9,7 +9,7 @@ export async function GET(request: Request) {
   if (!user) return NextResponse.json({ error: "Vui lòng đăng nhập để sử dụng Video AI Studio." }, { status: 401 });
 
   const key = process.env.A6API_API_KEY;
-  const base = (process.env.A6API_BASE_URL || "https://api-a6api.asia/v1").replace(/\\/+$/, "");
+  const base = (process.env.A6API_BASE_URL || "https://api-a6api.asia/v1").replace(/\/+$/, "");
   if (!key) return NextResponse.json({ error: "Máy chủ chưa cấu hình A6API_API_KEY." }, { status: 503 });
 
   try {
