@@ -36,7 +36,7 @@ const translations: Record<string,string> = {
   "Tiêu đề":"Subject","Gửi yêu cầu hỗ trợ":"Send support request","© GPT-6.2 Sol · Quản lý tài khoản và dịch vụ AI.":"© GPT-6.2 Sol · Account and AI service management.",
   "Ví & Nạp tiền":"Wallet & Top Up","Nạp tiền để nhận Token và sử dụng các tính năng cao cấp":"Top up to receive tokens and use premium features",
   "Số dư hiện tại":"Current balance","Token tương đương":"Equivalent tokens","Chọn mệnh giá nạp tiền":"Choose a top-up amount",
-  "Quét mã QR để chuyển khoản":"Scan QR code to transfer","Chưa có ảnh QR thanh toán thật":"Payment QR image is unavailable",
+  "Quét mã QR để chuyển khoản":"Scan QR code to transfer",
   "Nội dung chuyển khoản:":"Transfer description:","Chưa tạo mã nạp tiền":"No top-up code created","Tạo mã nạp tiền":"Create top-up code",
   "Đã sao chép mã chuyển khoản.":"Transfer code copied.","Số tiền cần chuyển":"Transfer amount","Token dự kiến":"Expected tokens",
   "Lưu ý quan trọng":"Important notice","Kiểm tra giao dịch":"Check transaction","Đang kiểm tra…":"Checking…",
@@ -91,9 +91,9 @@ const translations: Record<string,string> = {
   "Chuyển sai hoặc thiếu nội dung sẽ không được tự động cộng Token; cần liên hệ quản trị viên để đối soát.":"Incorrect or missing transfer details will not be credited automatically. Contact the administrator for review.",
   "Vui lòng chờ 1–3 phút để giao dịch được ghi nhận sau khi ngân hàng xác nhận. Token chỉ được cộng sau khi giao dịch được xác minh.":"Allow 1–3 minutes for the transaction to be recorded after bank confirmation. Tokens are credited only after verification.",
   "Mỗi lần nạp hãy tạo mã riêng và nhập đúng mã đó khi chuyển khoản. Quét QR NAPAS tĩnh có thể không phát sinh webhook từ SePay; để tự động đối soát, cần kiểm tra loại giao dịch QR với ngân hàng/SePay trước.":"Create a unique code for each top-up and enter it exactly in the transfer description. Static NAPAS QR payments may not trigger a SePay webhook; confirm QR transaction support with the bank/SePay for automatic reconciliation.",
-  "Chủ tài khoản ngân hàng:":"Bank account holder:""Đã thanh toán":"Paid","Đang chờ thanh toán":"Awaiting payment",
-  "Đã hết hạn":"Expired","Cần đối soát":"Requires review","Sao chép":"Copy",
-  "Tạo mã nạp tiền":"Create top-up code","Kiểm tra giao dịch":"Check transaction",
+  "Chủ tài khoản ngân hàng:":"Bank account holder:",
+  "Đã thanh toán":"Paid","Đang chờ thanh toán":"Awaiting payment",
+  "Đã hết hạn":"Expired","Cần đối soát":"Requires review",
   "Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.":"Supabase is not configured on Vercel. Add the environment variables and redeploy.",
   "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.":"Invalid session. Please sign in again.",
   "Không tìm thấy hồ sơ để lưu. Vui lòng đăng xuất rồi đăng nhập lại.":"Profile not found. Please sign out and sign in again.",
@@ -101,8 +101,7 @@ const translations: Record<string,string> = {
   "Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này.":"Could not sync settings to your account. Your choice is still saved on this device.",
   "Thay đổi được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Changes apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
   "Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Dark mode and language apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
-  "Trải nghiệm đầy đủ tính năng":"Enjoy all features","Đang tạo…":"Creating…","Đang lưu…":"Saving…","Đang cập nhật…":"Updating…","Đang tải…":"Loading…","Đang gửi…":"Sending…",
-  "Chọn ảnh đại diện":"Choose profile picture","Lưu thông tin":"Save profile","Cập nhật mật khẩu":"Update password"
+  "Đang tạo…":"Creating…","Đang lưu…":"Saving…","Đang cập nhật…":"Updating…","Đang tải…":"Loading…","Đang gửi…":"Sending…"
 };
 
 const attributeTranslations: Record<string,string> = {
