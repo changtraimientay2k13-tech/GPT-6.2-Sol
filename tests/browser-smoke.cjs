@@ -36,9 +36,10 @@ const path = require("node:path");
 
     const studioResponse = await page.goto("http://127.0.0.1:3000/video-studio/", { waitUntil: "domcontentloaded" });
     if (studioResponse && studioResponse.status() >= 500) failures.push("Video Studio returned a server error");
-    await page.waitForTimeout(1500);
-    if (!page.url().includes("/portal/")) {
-      failures.push("Unauthenticated Video Studio did not redirect to the login portal");
+    try {
+      await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
+    } catch {
+      failures.push("Unauthenticated Video Studio did not redirect to the login portal within 10 seconds (current URL: " + page.url() + ")");
     }
 
     if (consoleErrors.length) failures.push("Browser console errors: " + consoleErrors.join(" | "));
