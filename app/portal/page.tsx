@@ -45,6 +45,7 @@ export default function MemberPortal() {
   const [passwordBusy,setPasswordBusy]=useState(false);
   const [emailNotifications,setEmailNotifications]=useState(true);
   const [language,setLanguage]=useState<"vi"|"en">("vi");
+  const [settingsFeedback,setSettingsFeedback]=useState<{kind:"success"|"error";text:string}|null>(null);
   const [developerMode,setDeveloperMode]=useState(false);
   const [policyOpen,setPolicyOpen]=useState<"terms"|"privacy"|"refund"|null>(null);
   const [settingsBusy,setSettingsBusy]=useState(false);
@@ -109,8 +110,9 @@ export default function MemberPortal() {
       if(!alive)return;
       setProfileName(String(data?.display_name||session.user.user_metadata?.display_name||session.user.user_metadata?.full_name||session.user.email?.split("@")[0]||""));
       setProfileAvatar(String(data?.avatar_url||session.user.user_metadata?.avatar_url||""));
-      const prefs=data?.preferences as {email_notifications?:boolean;language?:"vi"|"en";developer_mode?:boolean}|null;
+      const prefs=data?.preferences as {email_notifications?:boolean;language?:"vi"|"en";developer_mode?:boolean;theme?:"dark"|"light"}|null;
       if(typeof prefs?.email_notifications==="boolean")setEmailNotifications(prefs.email_notifications);
+      if(prefs?.theme==="dark"||prefs?.theme==="light"){chooseTheme(prefs.theme);}
       if(prefs?.language==="vi"||prefs?.language==="en"){setLanguage(prefs.language);localStorage.setItem("sol-language",prefs.language);}
       if(typeof prefs?.developer_mode==="boolean")setDeveloperMode(prefs.developer_mode);
       else setDeveloperMode(localStorage.getItem("sol-developer-mode")==="true");
@@ -166,15 +168,25 @@ export default function MemberPortal() {
   };
   const changeLanguage=(value:"vi"|"en")=>{setLanguage(value);localStorage.setItem("sol-language",value);window.dispatchEvent(new CustomEvent("sol-language-change",{detail:value}));};
   const saveSettings=async()=>{
-    if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
-    setSettingsBusy(true);setNotice("");
+    if(!supabase||!session?.user){setSettingsFeedback({kind:"error",text:"Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại."});return;}
+    setSettingsBusy(true);setSettingsFeedback(null);
     try{
-      const {error}=await supabase.from("profiles").update({preferences:{email_notifications:emailNotifications,language,developer_mode:developerMode},updated_at:new Date().toISOString()}).eq("id",session.user.id);
+      const {data:existing,error:readError}=await supabase.from("profiles").select("preferences").eq("id",session.user.id).maybeSingle();
+      if(readError)throw readError;
+      const oldPrefs=(existing?.preferences&&typeof existing.preferences==="object"?existing.preferences:{}) as Record<string,unknown>;
+      const preferences={...oldPrefs,email_notifications:emailNotifications,language,developer_mode:developerMode,theme:dark?"dark":"light"};
+      const {data:updated,error}=await supabase.from("profiles").update({preferences,updated_at:new Date().toISOString()}).eq("id",session.user.id).select("id").maybeSingle();
       if(error)throw error;
-      localStorage.setItem("sol-language",language);localStorage.setItem("sol-developer-mode",String(developerMode));window.dispatchEvent(new CustomEvent("sol-language-change",{detail:language}));
-      setNotice("Đã lưu cài đặt.");
-    }catch(e){setNotice(e instanceof Error?e.message:"Không lưu được cài đặt.");}
-    finally{setSettingsBusy(false);}
+      if(!updated)throw new Error("Không tìm thấy hồ sơ để lưu. Vui lòng đăng xuất rồi đăng nhập lại.");
+      localStorage.setItem("sol-language",language);
+      localStorage.setItem("sol-developer-mode",String(developerMode));
+      localStorage.setItem("sol-portal-theme",dark?"dark":"light");
+      window.dispatchEvent(new CustomEvent("sol-language-change",{detail:language}));
+      window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:dark?"dark":"light"}));
+      setSettingsFeedback({kind:"success",text:"Đã lưu cài đặt thành công."});
+    }catch(e){
+      setSettingsFeedback({kind:"error",text:e instanceof Error?e.message:"Không lưu được cài đặt. Vui lòng thử lại."});
+    }finally{setSettingsBusy(false);}
   };
   const submitMemberRequest=async(category:"support"|"bug_report")=>{
     if(!session?.access_token){setNotice("Phiên đăng nhập đã hết hạn.");return;}
@@ -513,7 +525,7 @@ export default function MemberPortal() {
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>PHÁP LÝ & CHÍNH SÁCH</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["terms","Điều khoản & Điều kiện"],["privacy","Chính sách Bảo mật"],["refund","Chính sách Hoàn tiền"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPolicyOpen(id as "terms"|"privacy"|"refund")} style={{width:"100%",padding:16,display:"flex",justifyContent:"space-between",border:0,borderBottom:"1px solid var(--line)",background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<ChevronRight size={18}/></button>)}</div></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>THÔNG TIN</div><div style={panel}>Phiên bản<br/><small className="sol-muted">GPT-6.2 Sol · 2026.12</small></div></section>
 <label style={{display:"flex",alignItems:"center",gap:10}}><input type="checkbox" checked={emailNotifications} onChange={e=>setEmailNotifications(e.target.checked)}/> Nhận thông báo tài khoản qua email</label>
-<button style={btn} disabled={settingsBusy} onClick={saveSettings}>{settingsBusy?"Đang lưu…":"Lưu cài đặt"}</button>
+<button style={btn} disabled={settingsBusy} onClick={saveSettings}>{settingsBusy?"Đang lưu…":"Lưu cài đặt"}</button>{settingsFeedback&&<p role="status" aria-live="polite" style={{margin:"-10px 0 0",padding:12,borderRadius:10,background:settingsFeedback.kind==="success"?"#123b2c":"#451f27",color:settingsFeedback.kind==="success"?"#8ce5b4":"#ffb4bd",overflowWrap:"anywhere"}}>{settingsFeedback.text}</p>}
 <button type="button" onClick={logout} style={{width:"100%",padding:14,borderRadius:12,border:"1px solid #b94b55",background:"transparent",color:"#e36b75",fontWeight:700,display:"flex",alignItems:"center",justifyContent:"center",gap:9}}><LogOut size={18}/> Đăng xuất</button>
 </div>{policyOpen&&<div role="dialog" aria-modal="true" style={{position:"fixed",inset:0,zIndex:1000,background:"#0009",display:"grid",placeItems:"center",padding:18}}><div style={{...panel,width:"min(560px,100%)",maxHeight:"80dvh",overflow:"auto"}}><div className="sol-row"><h3>{policyOpen==="terms"?"Điều khoản & Điều kiện":policyOpen==="privacy"?"Chính sách Bảo mật":"Chính sách Hoàn tiền"}</h3><button className="sol-action" onClick={()=>setPolicyOpen(null)}><X size={18}/></button></div><p className="sol-muted">Nội dung chính sách chính thức cần được quản trị viên cung cấp và xác nhận trước khi công bố. Vui lòng liên hệ quản trị viên để nhận bản hiện hành.</p></div></div>}</div>}
 
