@@ -7,14 +7,11 @@ import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import { observeSolTranslations } from "../../lib/i18n";
 
-type Theme = "light" | "dark";
 type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
 const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(n);
 
 export default function MemberPortal() {
-  const [theme,setTheme]=useState<Theme>("dark");
-  const [dark,setDark]=useState(false);
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
   const [showAuthForm,setShowAuthForm]=useState(true);
@@ -68,9 +65,8 @@ export default function MemberPortal() {
   useEffect(()=>{
     const savedLanguage=localStorage.getItem("sol-language");
     if(savedLanguage==="vi"||savedLanguage==="en"){setLanguage(savedLanguage);document.documentElement.lang=savedLanguage;}
-    const saved=localStorage.getItem("sol-portal-theme")==="light"?"light":"dark";
-    setTheme(saved);
-    setDark(saved==="dark");
+    localStorage.setItem("sol-portal-theme","dark");
+    window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:"dark"}));
   },[]);
   useEffect(()=>observeSolTranslations(),[]);
   useEffect(()=>{
@@ -115,12 +111,8 @@ export default function MemberPortal() {
       if(!alive)return;
       setProfileName(String(data?.display_name||session.user.user_metadata?.display_name||session.user.user_metadata?.full_name||session.user.email?.split("@")[0]||""));
       setProfileAvatar(String(data?.avatar_url||session.user.user_metadata?.avatar_url||""));
-      const prefs=data?.preferences as {email_notifications?:boolean;language?:"vi"|"en";developer_mode?:boolean;theme?:"dark"|"light"}|null;
+      const prefs=data?.preferences as {email_notifications?:boolean;language?:"vi"|"en";developer_mode?:boolean}|null;
       if(typeof prefs?.email_notifications==="boolean")setEmailNotifications(prefs.email_notifications);
-      if(prefs?.theme==="dark"||prefs?.theme==="light"){
-        setTheme(prefs.theme);setDark(prefs.theme==="dark");localStorage.setItem("sol-portal-theme",prefs.theme);
-        window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:prefs.theme}));
-      }
       if(prefs?.language==="vi"||prefs?.language==="en"){
         setLanguage(prefs.language);localStorage.setItem("sol-language",prefs.language);document.documentElement.lang=prefs.language;
         window.dispatchEvent(new CustomEvent("sol-language-change",{detail:prefs.language}));
@@ -168,11 +160,6 @@ export default function MemberPortal() {
       const detail=error&&typeof error==="object"&&"message" in error?String((error as {message?:unknown}).message||""):"";
       setSettingsFeedback({kind:"error",text:detail||"Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này."});
     }
-  };
-  const chooseTheme=(v:Theme)=>{
-    setTheme(v);setDark(v==="dark");localStorage.setItem("sol-portal-theme",v);
-    window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:v}));
-    void persistPreference("theme",v);
   };
   const saveProfile=async()=>{
     if(!supabase||!session?.user){setNotice("Phiên đăng nhập không hợp lệ.");return;}
@@ -225,15 +212,13 @@ export default function MemberPortal() {
       const {data:existing,error:readError}=await supabase.from("profiles").select("preferences").eq("id",session.user.id).maybeSingle();
       if(readError)throw readError;
       const oldPrefs=(existing?.preferences&&typeof existing.preferences==="object"?existing.preferences:{}) as Record<string,unknown>;
-      const preferences={...oldPrefs,email_notifications:emailNotifications,language,developer_mode:developerMode,theme};
+      const preferences={...oldPrefs,email_notifications:emailNotifications,language,developer_mode:developerMode};
       const {data:updated,error}=await supabase.from("profiles").update({preferences,updated_at:new Date().toISOString()}).eq("id",session.user.id).select("id").maybeSingle();
       if(error)throw error;
       if(!updated)throw new Error("Không tìm thấy hồ sơ để lưu. Vui lòng đăng xuất rồi đăng nhập lại.");
       localStorage.setItem("sol-language",language);
       localStorage.setItem("sol-developer-mode",String(developerMode));
-      localStorage.setItem("sol-portal-theme",theme);
       window.dispatchEvent(new CustomEvent("sol-language-change",{detail:language}));
-      window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:theme}));
       setSettingsFeedback({kind:"success",text:"Đã lưu cài đặt thành công."});
     }catch(e){
       setSettingsFeedback({kind:"error",text:e instanceof Error?e.message:"Không lưu được cài đặt. Vui lòng thử lại."});
@@ -346,7 +331,7 @@ export default function MemberPortal() {
   };
   const logout=async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error)setNotice(error.message);else setNotice("Đã đăng xuất.");}};
 
-  return <main className={dark||tab==="wallet"?"sol-portal dark":"sol-portal"} style={{"--accent":"#10a37f"} as CSSProperties}>
+  return <main className="sol-portal dark" style={{"--accent":"#14F1E5"} as CSSProperties}>
     <style>{`
       .sol-login-page{min-height:100dvh;overflow:auto;background:radial-gradient(ellipse at 85% 0%,#142d74 0%,transparent 38%),linear-gradient(155deg,#06122f 0%,#080f27 55%,#090d20 100%);color:#f7f9ff;padding:calc(28px + env(safe-area-inset-top)) 22px calc(36px + env(safe-area-inset-bottom));position:relative;isolation:isolate}
       .sol-login-page:before{content:"";position:absolute;inset:auto -12% -7% -12%;height:22%;background:linear-gradient(100deg,#063eac,#08b9e8 42%,#713cff 78%,#152d89);filter:blur(34px);opacity:.38;z-index:-1}
@@ -404,8 +389,7 @@ export default function MemberPortal() {
       @media(max-width:760px){.sol-wallet-page{border-radius:20px}.sol-wallet-denom-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sol-wallet-denom-grid button:last-child{grid-column:1/-1}}
       @media(max-width:560px){.sol-wallet-page{padding:5px 0 calc(22px + env(safe-area-inset-bottom));border-radius:18px}.sol-wallet-title{justify-content:flex-start;margin:6px 10px 17px;gap:11px}.sol-wallet-title-icon{width:50px;height:50px;border-radius:15px;flex:none}.sol-wallet-title h1{font-size:25px}.sol-wallet-title p{font-size:11px;max-width:290px}.sol-wallet-balance{padding:14px 5px;gap:0;border-radius:17px;margin:0 2px 20px}.sol-wallet-balance-part{gap:7px;padding:4px 5px}.sol-wallet-balance-part svg{width:27px;height:27px;flex:none}.sol-wallet-balance-part small{font-size:10px;line-height:1.35}.sol-wallet-balance-part strong{font-size:23px}.sol-wallet-denoms{margin:0 8px 20px}.sol-wallet-denoms h2{font-size:17px}.sol-wallet-denom-grid{gap:9px}.sol-wallet-denom-grid button{min-height:74px;padding:8px 4px;border-radius:13px}.sol-wallet-denom-grid button strong{font-size:15px}.sol-wallet-denom-grid button span{font-size:12px}.sol-wallet-qr-panel{padding:15px 9px;border-radius:19px;margin:0 2px 15px}.sol-wallet-qr-center{width:100%;min-height:230px}.sol-wallet-qr-center img,.sol-wallet-qr-missing{width:min(100%,320px)}.sol-wallet-bankline{gap:7px;padding:10px 9px}.sol-wallet-bankline strong{font-size:16px}.sol-wallet-bankline span{border:0;padding:0;font-size:11px}.sol-wallet-notice{margin:0 2px;padding:13px;font-size:12px}.sol-wallet-cta{margin:14px 2px 0;width:calc(100% - 4px);min-height:52px;font-size:16px}}
       .sol-wallet-head~.sol-layout>section>.sol-row:first-child{display:none!important}
-      .sol-portal{--bg:#f5f7f8;--card:#fff;--text:#17212b;--muted:#718096;--line:#e5eaf0;--soft:#edf7f4;background:var(--bg);color:var(--text);min-height:100dvh;height:100dvh;overflow-y:auto;font-family:Inter,Arial,sans-serif}
-      .sol-portal.dark{--bg:#101817;--card:#182321;--text:#e8f0ed;--muted:#9aaba5;--line:#2b3a36;--soft:#203a33}
+      .sol-portal{--bg:#06151d;--card:linear-gradient(145deg,rgba(10,39,51,.96),rgba(5,24,34,.98));--text:#e8fbff;--muted:#80b8c1;--line:rgba(31,211,224,.32);--soft:rgba(20,218,226,.14);background:radial-gradient(ellipse at 50% -8%,rgba(13,111,129,.24),transparent 48%),linear-gradient(155deg,#06151d 0%,#08212b 54%,#04131c 100%);color:var(--text);min-height:100dvh;height:100dvh;overflow-y:auto;font-family:Inter,Arial,sans-serif}
       .sol-wrap{max-width:1120px;margin:auto;padding:24px 22px 60px}.sol-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:28px}
       .sol-logo{display:flex;align-items:center;gap:11px;font-weight:800;font-size:19px}.sol-mark{width:40px;height:40px;border-radius:13px;background:#10a37f;color:white;display:grid;place-items:center}
       .sol-layout{display:block;min-width:0}.sol-side{position:fixed;z-index:80;left:0;top:0;bottom:0;width:min(310px,86vw);overflow-y:auto;background:var(--card);border-right:1px solid var(--line);padding:calc(18px + env(safe-area-inset-top)) 13px calc(18px + env(safe-area-inset-bottom));transform:translateX(-105%);transition:transform .22s ease;box-shadow:12px 0 40px #0002}.sol-side.open{transform:translateX(0)}.sol-backdrop{position:fixed;inset:0;background:#0008;z-index:70;border:0}.sol-menu{width:42px;height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);display:grid;place-items:center}.sol-nav-head{display:flex;align-items:center;justify-content:space-between;margin:0 4px 18px;font-weight:800}.sol-nav-close{border:0;background:transparent;color:var(--text);padding:8px}
@@ -525,26 +509,6 @@ export default function MemberPortal() {
       .sol-portal table th,.sol-portal table td{border-color:rgba(20,218,226,.2)!important;color:#dff8fb}
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
     
-      /* Live light theme: preserve the existing account layout and keep the wallet intentionally dark. */
-      .sol-portal:not(.dark){
-        --bg:#f4f8f8!important;--card:#ffffff!important;--text:#172b32!important;
-        --muted:#607780!important;--line:#d6e4e7!important;--soft:#e7f5f4!important;
-        background:linear-gradient(155deg,#f7fbfc 0%,#edf5f6 100%)!important;color:#172b32!important;
-      }
-      .sol-portal:not(.dark) .sol-wrap{color:#172b32!important}
-      .sol-portal:not(.dark) .sol-header-title,.sol-portal:not(.dark) h1,.sol-portal:not(.dark) h2,.sol-portal:not(.dark) h3{color:#087c78!important}
-      .sol-portal:not(.dark) .sol-stat,.sol-portal:not(.dark) .sol-auth{background:#fff!important;border:1px solid #d6e4e7!important;box-shadow:0 8px 24px rgba(16,65,75,.07)!important;color:#172b32!important}
-      .sol-portal:not(.dark) .sol-input{background:#fff!important;border-color:#bfd3d8!important;color:#172b32!important}
-      .sol-portal:not(.dark) .sol-input::placeholder{color:#7b9299!important}
-      .sol-portal:not(.dark) .sol-action{background:#edf7f7!important;border-color:#c5dcdf!important;color:#17434a!important}
-      .sol-portal:not(.dark) .sol-muted{color:#607780!important}
-      .sol-portal:not(.dark) table th,.sol-portal:not(.dark) table td{color:#23434a!important}
-      .sol-portal:not(.dark) .sol-head{border-bottom-color:#d3e3e6!important}
-      .sol-portal:not(.dark) .sol-side{background:linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)!important;color:#e8fbff!important}
-      .sol-portal:not(.dark) .sol-account-profile strong,.sol-portal:not(.dark) .sol-account-link{color:#d7f4f7!important}
-      .sol-portal:not(.dark) .sol-account-nav .sol-account-link.active{color:#55f2f2!important}
-      .sol-portal:not(.dark) .sol-menu{background:linear-gradient(145deg,#0b2b3a,#071b27)!important;color:#26edf0!important}
-      @media(prefers-reduced-motion:no-preference){.sol-portal{transition:background .18s ease,color .18s ease}}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
@@ -598,7 +562,6 @@ export default function MemberPortal() {
       {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
       {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Mô tả lỗi gặp phải, thao tác dẫn đến lỗi và kết quả mong muốn. Yêu cầu sẽ được lưu vào hộp thư quản trị.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề lỗi</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Ví dụ: Không mở được mục nạp tiền"/><label>Mô tả chi tiết</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Các bước tái hiện lỗi, thiết bị/trình duyệt và thông báo lỗi…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("bug_report")}>{requestBusy?"Đang gửi…":"Gửi báo lỗi"}</button></div></div>}
       {tab==="settings"&&<div style={{...panel,maxWidth:760}}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted" style={{fontSize:13,marginTop:-8}}>Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.</p><div style={{display:"grid",gap:22}}>
-<section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>GIAO DIỆN</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Moon size={21}/> Chế độ tối</span><input type="checkbox" checked={dark} onChange={e=>chooseTheme(e.target.checked?"dark":"light")}/></label></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>DEV</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Code2 size={21}/> Chế độ nhà phát triển</span><input type="checkbox" checked={developerMode} onChange={e=>{const enabled=e.target.checked;setDeveloperMode(enabled);if(enabled){setTab("developer");void loadDeveloperDevices();}}}/></label></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>NGÔN NGỮ</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["vi","Tiếng Việt"],["en","English"]].map(([value,label])=><button key={value} type="button" onClick={()=>changeLanguage(value as "vi"|"en")} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",padding:16,border:0,borderBottom:value==="vi"?"1px solid var(--line)":0,background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<span style={{color:language===value?"#1684ef":"var(--muted)"}}>{language===value?"●":"○"}</span></button>)}</div></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>PHÁP LÝ & CHÍNH SÁCH</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["terms","Điều khoản & Điều kiện"],["privacy","Chính sách Bảo mật"],["refund","Chính sách Hoàn tiền"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPolicyOpen(id as "terms"|"privacy"|"refund")} style={{width:"100%",padding:16,display:"flex",justifyContent:"space-between",border:0,borderBottom:"1px solid var(--line)",background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<ChevronRight size={18}/></button>)}</div></section>
