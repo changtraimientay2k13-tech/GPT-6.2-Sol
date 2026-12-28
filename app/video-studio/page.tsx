@@ -13,7 +13,81 @@ export default function VideoStudio(){
  const selected=models.find(x=>x.id===model),price=selected?.priceVnd??null,tokenCost=selected?.tokenCost??null,size=ratio==="9:16"?"720x1280":ratio==="1:1"?"1024x1024":"1280x720";
  useEffect(()=>{setEmbedded(new URLSearchParams(window.location.search).get("embed")==="1");},[]);
  useEffect(()=>observeSolTranslations(),[]);
- useEffect(()=>{let alive=true;let activeUserId:string|null=null;let authSubscription:{unsubscribe:()=>void}|null=null;async function init(){const supabase=getSupabaseBrowserClient();if(!supabase){window.location.replace("/portal/");return;}const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{if(event==="SIGNED_OUT"){setAccessToken("");setJobs([]);setModels([]);setTokenBalance(null);window.location.replace("/portal/");return;}if(event==="SIGNED_IN"&&activeUserId&&nextSession?.user.id!==activeUserId){window.location.reload();return;}if(nextSession?.access_token)setAccessToken(nextSession.access_token);});authSubscription=subscription;const {data}=await supabase.auth.getSession();if(!data.session){window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;}const token=data.session.access_token;setAccessToken(token);const user=data.session.user;activeUserId=user.id;setAccountEmail(user.email||"");setAccountName(String(user.user_metadata?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split("@")[0]||"Thành viên"));setAccountAvatar(String(user.user_metadata?.avatar_url||user.user_metadata?.picture||""));const [{data:profile},{data:wallet}]=await Promise.all([supabase.from("profiles").select("display_name,avatar_url").eq("id",user.id).maybeSingle(),supabase.from("wallets").select("token_balance").eq("user_id",user.id).maybeSingle()]);if(profile?.display_name)setAccountName(profile.display_name);if(profile?.avatar_url)setAccountAvatar(profile.avatar_url);if(wallet&&typeof wallet.token_balance==="number")setTokenBalance(wallet.token_balance);try{const hr=await fetch("/api/video/history",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});const hd=await hr.json();if(hr.ok&&alive){const restored:Job[]=(hd.jobs||[]).map((j:any)=>({id:j.id,providerJobId:j.providerJobId,model:j.model,prompt:j.prompt,status:j.status,videoUrl:j.videoUrl,createdAt:j.createdAt,tokenCost:j.tokenCost}));setJobs(restored);restored.filter(j=>j.providerJobId&&!j.videoUrl&&!["completed","succeeded","success","failed","error","cancelled"].includes(j.status.toLowerCase())).forEach(j=>void poll(j,token));}}catch{}try{const r=await fetch(`${API_BASE_URL}/api/video/models`,{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(!r.ok)throw Error(d.error||"Không tải được model");if(alive){setModels(d.models||[]);if(d.models?.length)setModel(d.models[0].id);}}catch(e){if(alive)setError(e instanceof Error?e.message:"Không tải được model");}finally{if(alive)setLoading(false);}}init();return()=>{alive=false;authSubscription?.unsubscribe();};},[]);
+ useEffect(()=>{
+  let alive=true;
+  let activeUserId:string|null=null;
+  let authSubscription:{unsubscribe:()=>void}|null=null;
+  async function init(){
+   const supabase=getSupabaseBrowserClient();
+   if(!supabase){window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;}
+   const clearAccountState=()=>{
+    setAccessToken("");setJobs([]);setModels([]);setModel("");setTokenBalance(null);
+    setAccountName("");setAccountEmail("");setAccountAvatar("");setError("");
+   };
+   const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
+    if(event==="SIGNED_OUT"||!nextSession){
+     activeUserId=null;clearAccountState();
+     window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;
+    }
+    const nextUserId=nextSession.user.id;
+    if(activeUserId&&nextUserId!==activeUserId){
+     clearAccountState();
+     activeUserId=nextUserId;
+     window.location.replace("/video-studio/");
+     return;
+    }
+    activeUserId=nextUserId;
+    setAccessToken(nextSession.access_token);
+   });
+   authSubscription=subscription;
+   try{
+    const {data,error:sessionError}=await supabase.auth.getSession();
+    if(!alive)return;
+    if(sessionError||!data.session){
+     clearAccountState();
+     window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;
+    }
+    const token=data.session.access_token;
+    const user=data.session.user;
+    if(activeUserId&&activeUserId!==user.id){
+     clearAccountState();
+     window.location.replace("/video-studio/");return;
+    }
+    activeUserId=user.id;
+    setAccessToken(token);
+    setAccountEmail(user.email||"");
+    setAccountName(String(user.user_metadata?.display_name||user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split("@")[0]||"Thành viên"));
+    setAccountAvatar(String(user.user_metadata?.avatar_url||user.user_metadata?.picture||""));
+    const [{data:profile},{data:wallet}]=await Promise.all([
+     supabase.from("profiles").select("display_name,avatar_url").eq("id",user.id).maybeSingle(),
+     supabase.from("wallets").select("token_balance").eq("user_id",user.id).maybeSingle()
+    ]);
+    if(!alive||activeUserId!==user.id)return;
+    if(profile?.display_name)setAccountName(profile.display_name);
+    if(profile?.avatar_url)setAccountAvatar(profile.avatar_url);
+    if(wallet&&typeof wallet.token_balance==="number")setTokenBalance(wallet.token_balance);
+    try{
+     const hr=await fetch("/api/video/history",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});
+     const hd=await hr.json();
+     if(hr.ok&&alive&&activeUserId===user.id){
+      const restored:Job[]=(hd.jobs||[]).map((j:any)=>({id:j.id,providerJobId:j.providerJobId,model:j.model,prompt:j.prompt,status:j.status,videoUrl:j.videoUrl,createdAt:j.createdAt,tokenCost:j.tokenCost}));
+      setJobs(restored);
+      restored.filter(j=>j.providerJobId&&!j.videoUrl&&!["completed","succeeded","success","failed","error","cancelled"].includes(j.status.toLowerCase())).forEach(j=>void poll(j,token));
+     }
+    }catch{}
+    try{
+     const r=await fetch(`${API_BASE_URL}/api/video/models`,{headers:{Authorization:`Bearer ${token}`}});
+     const d=await r.json();
+     if(!r.ok)throw Error(d.error||"Không tải được model");
+     if(alive&&activeUserId===user.id){setModels(d.models||[]);if(d.models?.length)setModel(d.models[0].id);}
+    }catch(e){if(alive&&activeUserId===user.id)setError(e instanceof Error?e.message:"Không tải được model");}
+   }catch(e){
+    if(alive){setError(e instanceof Error?e.message:"Không kiểm tra được phiên đăng nhập.");setLoading(false);}
+   }finally{if(alive)setLoading(false);}
+  }
+  void init();
+  return()=>{alive=false;authSubscription?.unsubscribe();};
+ },[]);
  
  async function poll(job:Job,token:string){for(let i=0;i<90;i++){await new Promise(r=>setTimeout(r,8000));try{const r=await fetch(`${API_BASE_URL}/api/video/status/${encodeURIComponent(job.providerJobId||job.id)}`,{headers:{Authorization:`Bearer ${token}`}}),d=await r.json();if(!r.ok)continue;const status=String(d.status||d.state||"in_progress"),url=d.video_url||d.metadata?.video_url||d.data?.[0]?.video_url||d.output?.url;setJobs(old=>old.map(x=>x.id===job.id?{...x,status,videoUrl:url||x.videoUrl}:x));if(["completed","succeeded","success","failed","error","cancelled"].includes(status.toLowerCase())){const wr=await fetch("/api/wallet/summary",{headers:{Authorization:`Bearer ${token}`},cache:"no-store"});if(wr.ok){const wd=await wr.json();setTokenBalance(wd.tokenBalance??null);}return;}}catch{}}}
  async function create(){if(!model||!prompt.trim()||price===null||tokenCost===null||busy)return;if(mode==="image"&&!image){setError("Vui lòng chọn ảnh tham chiếu để sử dụng Image-to-Video.");return;}if(!accessToken){setError("Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.");return;}if(!confirm("Chi phí: "+tokenCost.toLocaleString("vi-VN")+" Token ("+(tokenCost*250).toLocaleString("vi-VN")+"đ). Xác nhận tạo video?"))return;setBusy(true);setError("");const f=new FormData();f.set("model",model);f.set("prompt",`${prompt.trim()}${selectedStyle?`, phong cách ${selectedStyle.toLowerCase()}`:""}`);f.set("seconds",seconds);f.set("size",size);f.set("mode",mode);if(image)f.set("image",image);const requestKey=crypto.randomUUID();try{const r=await fetch(`${API_BASE_URL}/api/video/generate`,{method:"POST",headers:{Authorization:`Bearer ${accessToken}`,"X-Request-Id":requestKey},body:f}),d=await r.json();if(!r.ok)throw Error(d.error||"Không tạo được video");const id=String(d.id||d.task_id||"");if(!id)throw Error("A6API không trả mã tác vụ. Kiểm tra dashboard trước khi thử lại.");const job={id,providerJobId:id,model,prompt:prompt.trim(),status:d.status||"queued",createdAt:Date.now(),tokenCost:d.tokenCost??tokenCost};setJobs(old=>[job,...old]);setPrompt("");const wr=await fetch("/api/wallet/summary",{headers:{Authorization:`Bearer ${accessToken}`},cache:"no-store"});if(wr.ok){const wd=await wr.json();setTokenBalance(wd.tokenBalance??null);}void poll(job,accessToken);}catch(e){setError(e instanceof Error?e.message:"Đã xảy ra lỗi");}finally{setBusy(false);}}
