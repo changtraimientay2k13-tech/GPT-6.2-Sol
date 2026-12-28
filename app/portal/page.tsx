@@ -66,8 +66,7 @@ export default function MemberPortal() {
   useEffect(()=>{
     const savedLanguage=localStorage.getItem("sol-language");
     if(savedLanguage==="vi"||savedLanguage==="en"){setLanguage(savedLanguage);document.documentElement.lang=savedLanguage;}
-    localStorage.setItem("sol-portal-theme","dark");
-    window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:"dark"}));
+    // Theme is a device/app preference, never reset it during account login.
   },[]);
   useEffect(()=>observeSolTranslations(),[]);
   useEffect(()=>{
@@ -102,10 +101,8 @@ export default function MemberPortal() {
         setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
         setLanguage("vi");
         localStorage.removeItem("sol-developer-mode");
-        localStorage.setItem("sol-portal-theme","dark");
         localStorage.setItem("sol-language","vi");
         document.documentElement.lang="vi";
-        window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:"dark"}));
         window.dispatchEvent(new CustomEvent("sol-language-change",{detail:"vi"}));
       }
     });
