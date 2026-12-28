@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useState} from "react";
 import {getSupabaseBrowserClient} from "../../lib/supabase/client";
+import {observeSolTranslations} from "../../lib/i18n";
 import {Menu,Clapperboard,ImagePlus,Loader2,Download,Sparkles,Video,X,UserRound,LockKeyhole,Coins,History,Code2,Settings,Headset,TriangleAlert,ChevronRight} from "lucide-react";
 type Model={id:string;priceVnd:number|null;tokenCost:number|null};
 type Job={id:string;providerJobId?:string;model:string;prompt:string;status:string;videoUrl?:string;createdAt:number;tokenCost?:number};
@@ -12,6 +13,7 @@ export default function VideoStudio(){
  const [accountOpen,setAccountOpen]=useState(false),[accountName,setAccountName]=useState(""),[accountEmail,setAccountEmail]=useState(""),[accountAvatar,setAccountAvatar]=useState(""),[tokenBalance,setTokenBalance]=useState<number|null>(null);
  const selected=models.find(x=>x.id===model),price=selected?.priceVnd??null,tokenCost=selected?.tokenCost??null,size=ratio==="9:16"?"720x1280":ratio==="1:1"?"1024x1024":"1280x720";
  useEffect(()=>{setEmbedded(new URLSearchParams(window.location.search).get("embed")==="1");},[]);
+ useEffect(()=>observeSolTranslations(),[]);
  useEffect(()=>{
   const saved=localStorage.getItem("sol-portal-theme");
   if(saved)setStudioDark(saved!=="light");
