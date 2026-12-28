@@ -133,7 +133,7 @@ function sessionFor(user) {
       value: sessionFor(USER_B)
     });
     await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible", timeout: 15000 });
+    await waitPortalHeading("Chỉnh sửa thông tin");
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account B") failures.push("Account switch retained the previous account profile");
     await page.screenshot({ path: "test-results/portal-profile-account-b.png", fullPage: true });
 
@@ -144,7 +144,7 @@ function sessionFor(user) {
     await page.getByRole("complementary", { name: "Menu tài khoản" }).waitFor({ state: "visible" });
     await page.getByRole("link", { name: /Chỉnh sửa thông tin/ }).click();
     await page.waitForURL(url => url.pathname === "/portal/" && url.search.includes("tab=profile"), { timeout: 10000 });
-    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible" });
+    await waitPortalHeading("Chỉnh sửa thông tin");
     await page.screenshot({ path: "test-results/video-studio-account-menu.png", fullPage: true });
 
     // Unauthenticated Video Studio must fail closed to the login portal.
