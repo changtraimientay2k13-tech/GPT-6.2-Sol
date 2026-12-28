@@ -158,18 +158,6 @@ export default function Home() {
   useEffect(() => observeSolTranslations(), []);
 
   useEffect(() => {
-    let alive = true;
-    let unsubscribe: (() => void) | undefined;
-    const supabase = getSupabaseBrowserClient();
-    if (supabase) {
-      supabase.auth.getSession().then(({ data }) => {
-        if (alive && data.session) window.location.replace("/video-studio/");
-      });
-      const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-        if (session) window.location.replace("/video-studio/");
-      });
-      unsubscribe = () => listener.subscription.unsubscribe();
-    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
@@ -193,7 +181,6 @@ export default function Home() {
       }
     } catch {}
     setReady(true);
-    return () => { alive = false; unsubscribe?.(); };
   }, []);
 
   useEffect(() => {
