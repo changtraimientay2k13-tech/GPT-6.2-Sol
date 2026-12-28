@@ -87,6 +87,7 @@ export default function MemberPortal() {
       setDeveloperMode(false);setEmailNotifications(true);setSettingsFeedback(null);
       setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
       setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
+      setBusy(false);setResetMode(false);
       setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
       setWalletLoading(false);setCheckingDeposit(false);setCreatingOrder(false);setRequestBusy(false);
       localStorage.removeItem("sol-developer-mode");
@@ -94,6 +95,13 @@ export default function MemberPortal() {
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
       authEventSeen=true;
       const nextUserId=nextSession?.user?.id??null;
+      if(event==="SIGNED_OUT"){
+        sessionStorage.removeItem("sol-last-auth-user-id");
+        activeUserIdRef.current=null;
+        setSession(null);
+        resetAccountScopedState();
+        return;
+      }
       // Keep only the previous identity marker for this browser tab. It lets
       // the portal detect A -> sign-out -> B, not just A -> B in one event.
       const previousUserId=sessionStorage.getItem("sol-last-auth-user-id");
@@ -336,16 +344,19 @@ export default function MemberPortal() {
   };
   const loadWalletSummary=async()=>{
     if(!session?.access_token)return;
+    const requestedUserId=session.user.id;
+    const requestedToken=session.access_token;
     setWalletLoading(true);
     try{
-      const response=await fetch("/api/wallet/summary",{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
+      const response=await fetch("/api/wallet/summary",{headers:{Authorization:"Bearer "+requestedToken},cache:"no-store"});
       const result=await response.json();
+      if(activeUserIdRef.current!==requestedUserId)return;
       if(!response.ok)throw new Error(result.error||"Không tải được số dư ví.");
       setWalletBalanceVnd(result.balanceVnd??0);
       setWalletTokenBalance(result.tokenBalance??0);
       setWalletTransactions(result.transactions??[]);
-    }catch(e){setNotice(e instanceof Error?e.message:"Không tải được dữ liệu ví.");}
-    finally{setWalletLoading(false);}
+    }catch(e){if(activeUserIdRef.current===requestedUserId)setNotice(e instanceof Error?e.message:"Không tải được dữ liệu ví.");}
+    finally{if(activeUserIdRef.current===requestedUserId)setWalletLoading(false);}
   };
   const checkDeposit=async()=>{
     if(!session?.access_token||!depositOrder?.orderId)return;
