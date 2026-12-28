@@ -77,7 +77,11 @@ function sessionFor(user) {
     });
   }
 
-  async function waitPortalHeading(name) {\n    await page.locator(".sol-wrap h1").filter({ hasText: name }).waitFor({ state: "visible", timeout: 10000 });\n  }\n\n  async function openAccountMenu() {
+  async function waitPortalHeading(name) {
+    await page.locator(".sol-wrap h1").filter({ hasText: name }).waitFor({ state: "visible", timeout: 10000 });
+  }
+
+  async function openAccountMenu() {
     await page.getByRole("button", { name: "Mở menu" }).click();
     await page.locator(".sol-side.open").waitFor({ state: "visible" });
   }
