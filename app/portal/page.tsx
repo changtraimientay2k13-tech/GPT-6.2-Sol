@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties } from "react";
 import { Wallet, KeyRound, Coins, History, Headset, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert, Mail, Phone, MessageCircle, ChevronRight, Code2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
@@ -57,6 +57,7 @@ export default function MemberPortal() {
   const [requestMessage,setRequestMessage]=useState("");
   const [requestBusy,setRequestBusy]=useState(false);
   const supabase=getSupabaseBrowserClient();
+  const activeUserIdRef=useRef<string|null>(null);
   const logged=!!session?.user;
   const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings],["developer","Chế độ nhà phát triển",Code2]] as const;
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
@@ -79,7 +80,28 @@ export default function MemberPortal() {
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
     let alive=true;
     supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session);}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{setSession(nextSession);});
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{
+      const nextUserId=nextSession?.user?.id??null;
+      setSession(nextSession);
+      if(activeUserIdRef.current!==nextUserId){
+        activeUserIdRef.current=nextUserId;
+        // Never carry private UI state from one signed-in account to another.
+        setDrawerOpen(false);setNotice("");setProfileName("");setProfileAvatar("");setAvatarFile(null);
+        setWalletBalanceVnd(0);setWalletTokenBalance(0);setWalletTransactions([]);setDepositOrder(null);
+        setDeveloperDevices([]);setDeveloperSelected(null);setDeveloperHistory(null);
+        setDeveloperPassword("");setDeveloperUnlocked(false);setDeveloperLoading(false);
+        setDeveloperMode(false);setEmailNotifications(true);setSettingsFeedback(null);
+        setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
+        setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
+        setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
+        setLanguage("vi");
+        localStorage.removeItem("sol-developer-mode");
+        localStorage.setItem("sol-portal-theme","dark");
+        document.documentElement.lang="vi";
+        window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:"dark"}));
+        window.dispatchEvent(new CustomEvent("sol-language-change",{detail:"vi"}));
+      }
+    });
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   useEffect(()=>{
