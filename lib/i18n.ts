@@ -111,7 +111,9 @@ const attributeTranslations: Record<string,string> = {
   "Chọn ảnh để tạo Image-to-Video":"Choose an image for Image-to-Video",
   "Đính kèm ảnh / file":"Attach image / file","Đính kèm ảnh hoặc tệp":"Attach image or file",
   "Đóng menu":"Close menu","Mở menu":"Open menu","Mở menu tài khoản":"Open account menu",
-  "Quay lại":"Back","Xóa tệp":"Remove file"
+  "Quay lại":"Back","Xóa tệp":"Remove file","Đổi giao diện":"Switch appearance",
+  "Đổi tên":"Rename","Xóa":"Delete","Mở menu ứng dụng":"Open app menu",
+  "Mã QR chuyển khoản MB Bank":"MB Bank transfer QR code","Ảnh đại diện":"Profile picture"
 };
 
 export function observeSolTranslations() {
