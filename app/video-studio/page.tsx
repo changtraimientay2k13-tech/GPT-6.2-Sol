@@ -37,11 +37,20 @@ export default function VideoStudio(){
     }
     if(!nextSession)return;
     const nextUserId=nextSession.user.id;
+    const previousUserId=sessionStorage.getItem("sol-last-auth-user-id");
+    if(previousUserId&&previousUserId!==nextUserId){
+     // A -> sign-out -> B can cross the portal route, so compare the tab-scoped
+     // identity marker as well as this component's in-memory user id.
+     sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
+     activeUserId=nextUserId;clearAccountState();setLoading(true);
+     window.location.replace(window.location.href);
+     return;
+    }
+    sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
     if(activeUserId&&nextUserId!==activeUserId){
-     // A different account must never inherit the previous account's UI/data.
      clearAccountState();setLoading(true);
      activeUserId=nextUserId;
-     window.location.replace("/video-studio/?account_switch=1");
+     window.location.replace(window.location.href);
      return;
     }
     activeUserId=nextUserId;
