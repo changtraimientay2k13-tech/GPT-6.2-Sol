@@ -22,7 +22,11 @@ export async function GET(req:NextRequest){
   if(profile.error||wallet.error||tx.error)return NextResponse.json({error:"Không tải được lịch sử tài khoản."},{status:500});
   return NextResponse.json({profile:profile.data,wallet:wallet.data,transactions:tx.data||[]});
  }
- const {data,error}=await a.admin.from("member_devices").select("id,user_id,device_name,platform,last_seen_at,first_seen_at,profiles:profiles!member_devices_user_id_fkey(display_name,avatar_url)").order("last_seen_at",{ascending:false}).limit(200);
+ const {data,error}=await a.admin.from("member_devices").select("id,user_id,device_name,platform,last_seen_at,first_seen_at").order("last_seen_at",{ascending:false}).limit(200);
  if(error)return NextResponse.json({error:"Không tải được danh sách thiết bị: "+error.message},{status:500});
- return NextResponse.json({devices:data||[]});
+ const ids=[...new Set((data||[]).map(row=>row.user_id))];
+ const {data:profiles, error:profileError}=ids.length?await a.admin.from("profiles").select("id,display_name").in("id",ids):{data:[],error:null};
+ if(profileError)return NextResponse.json({error:"Không tải được hồ sơ thiết bị."},{status:500});
+ const names=new Map((profiles||[]).map(profile=>[profile.id,profile.display_name]));
+ return NextResponse.json({devices:(data||[]).map(row=>({...row,display_name:names.get(row.user_id)||null}))});
 }
