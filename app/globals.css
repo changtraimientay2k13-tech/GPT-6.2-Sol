@@ -933,6 +933,7 @@ button {
 .chat-studio-menu a:hover{background:var(--surface2)}
 /* Video AI Studio member header and left-side account drawer */
 .studio-header-left{display:flex;align-items:center;gap:14px;min-width:0}
+.studio-back-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 11px;border:1px solid #1d5a56;border-radius:10px;background:#0d1f33;color:#dffdfa;font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;flex:none}.studio-back-button:hover,.studio-back-button:active{background:#123b43;border-color:#14f1e5}.studio-back-button svg{color:#14f1e5;flex:none}
 .studio-menu-button{width:40px;height:40px;display:grid;place-items:center;border:0;border-radius:10px;background:transparent;color:var(--stext);cursor:pointer;flex:none}
 .studio-menu-button:hover,.studio-menu-button:active{background:#ffffff12}
 .studio-member-brand{display:flex;align-items:center;gap:10px;color:#eaf8f3;white-space:nowrap;min-width:0}
