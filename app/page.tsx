@@ -8,8 +8,6 @@ import {
   MessageSquare,
   Trash2,
   Pencil,
-  Sun,
-  Moon,
   Send,
   Bot,
   User,
@@ -144,7 +142,6 @@ export default function Home() {
   const [input, setInput] = useState("");
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(false);
-  const [dark, setDark] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -171,8 +168,6 @@ export default function Home() {
           }
         }
       }
-      const savedTheme = localStorage.getItem("sol-portal-theme") || localStorage.getItem("mygpt-theme");
-      if (savedTheme) setDark(savedTheme !== "light");
       const savedLanguage = localStorage.getItem("sol-language");
       if (savedLanguage === "vi" || savedLanguage === "en") document.documentElement.lang = savedLanguage;
       if (window.innerWidth <= 768) {
@@ -183,20 +178,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    const applyTheme = (event: Event) => {
-      const value = (event as CustomEvent<string>).detail || localStorage.getItem("sol-portal-theme") || "dark";
-      setDark(value === "dark");
-    };
     const applyLanguage = (event: Event) => {
       const value = (event as CustomEvent<string>).detail;
       if (value === "vi" || value === "en") document.documentElement.lang = value;
     };
-    window.addEventListener("sol-theme-change", applyTheme);
     window.addEventListener("sol-language-change", applyLanguage);
-    return () => {
-      window.removeEventListener("sol-theme-change", applyTheme);
-      window.removeEventListener("sol-language-change", applyLanguage);
-    };
+    return () => window.removeEventListener("sol-language-change", applyLanguage);
   }, []);
 
   useEffect(() => {
@@ -219,13 +206,6 @@ export default function Home() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(slimChats));
     } catch {}
   }, [chats, ready]);
-
-  useEffect(() => {
-    if (ready) {
-      localStorage.setItem("mygpt-theme", dark ? "dark" : "light");
-      localStorage.setItem("sol-portal-theme", dark ? "dark" : "light");
-    }
-  }, [dark, ready]);
 
   const activeChat = useMemo(
     () => chats.find((c) => c.id === activeId),
@@ -570,7 +550,7 @@ export default function Home() {
   }
 
   return (
-    <main className={dark ? "app dark" : "app light"}>
+    <main className="app dark">
       {sidebarOpen && (
         <div
           className="sidebar-backdrop"
@@ -694,14 +674,6 @@ export default function Home() {
             </span>
           </div>
           <div className="top-right">
-            <button
-              type="button"
-              className="icon-btn"
-              onClick={() => setDark(!dark)}
-              title="Đổi giao diện"
-            >
-              {dark ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
             <button
               type="button"
               className="new-chat small-new"

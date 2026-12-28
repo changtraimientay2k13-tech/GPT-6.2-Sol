@@ -29,7 +29,7 @@ const path = require("node:path");
     await page.screenshot({ path: "test-results/gpt-chat-menu.png", fullPage: true });
 
     await page.getByRole("button", { name: /Đăng nhập/ }).click();
-    await page.waitForURL("**/portal/**", { timeout: 10000 });
+    await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
     const portal = await page.locator("main.sol-portal.dark").count();
     if (!portal) failures.push("Portal did not render with the locked dark theme");
     await page.screenshot({ path: "test-results/portal-login.png", fullPage: true });
