@@ -32,7 +32,8 @@ export default function VideoStudio(){
     // Only a real sign-out ends this page. Other auth events with a null session
     // must not leave the UI in a half-cleared state.
     if(event==="SIGNED_OUT"){
-     activeUserId=null;clearAccountState();
+     sessionStorage.removeItem("sol-last-auth-user-id");
+     activeUserId=null;clearAccountState();setLoading(true);
      window.location.replace("/portal/?next=%2Fvideo-studio%2F");return;
     }
     if(!nextSession)return;
