@@ -136,7 +136,8 @@ export function observeSolTranslations() {
       if (translated && translated !== trimmed) {
         const leading = source.match(/^\s*/)?.[0] || "";
         const trailing = source.match(/\s*$/)?.[0] || "";
-        textNode.nodeValue = leading + translated + trailing;
+        const nextValue = leading + translated + trailing;
+        if (textNode.nodeValue !== nextValue) textNode.nodeValue = nextValue;
       } else if (language === "vi" && current !== source) textNode.nodeValue = source;
       return;
     }
