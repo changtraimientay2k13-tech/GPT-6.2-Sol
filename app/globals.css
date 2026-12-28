@@ -1520,3 +1520,31 @@ button {
 .studio-account-nav a{border-bottom-color:rgba(20,241,229,.16)!important;color:#dff8fb!important}.studio-account-nav a>svg:first-child{color:#42e5ec!important}.studio-account-nav a>svg:last-child{color:#7abfc8!important}.studio-account-nav a:hover,.studio-account-nav a:active{background:rgba(20,218,226,.1)!important}
 
 
+
+
+/* FINAL ACCOUNT-SWITCH NORMALIZATION — fixed Giao diện 1 palette.
+   Color-only rules; keep the approved layout and every existing control intact. */
+.studio-page{
+  background:
+    radial-gradient(ellipse at 50% 14%,rgba(20,241,229,.13),transparent 40%),
+    radial-gradient(ellipse at 10% 62%,rgba(13,116,245,.10),transparent 36%),
+    linear-gradient(160deg,#091318 0%,#091318 58%,#07121b 100%)!important;
+  color:#f2fbff!important;
+}
+.studio-header{
+  background:linear-gradient(90deg,#091318 0%,#0D1F33 100%)!important;
+  border-bottom:1px solid rgba(20,241,229,.42)!important;
+}
+.studio-account-drawer{
+  background:linear-gradient(165deg,#0D1F33 0%,#0D1F33 72%,#091827 100%)!important;
+  border-color:rgba(20,241,229,.42)!important;
+}
+.studio-create{
+  background:linear-gradient(100deg,#1BF2F2 0%,#22C3D6 100%)!important;
+  color:#041820!important;
+  border:1px solid #14F1E5!important;
+  box-shadow:0 0 20px rgba(20,241,229,.30)!important;
+}
+.studio-account-nav a{color:#edf8ff!important;border-bottom-color:rgba(20,241,229,.14)!important}
+.studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:#14F1E5!important}
+.studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(20,241,229,.09)!important}
