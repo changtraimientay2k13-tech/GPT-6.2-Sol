@@ -101,6 +101,7 @@ const translations: Record<string,string> = {
   "Không lưu được cài đặt. Vui lòng thử lại.":"Could not save settings. Please try again.",
   "Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này.":"Could not sync settings to your account. Your choice is still saved on this device."
   "Thay đổi được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Changes apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
+  "Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Dark mode and language apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
   "Trải nghiệm đầy đủ tính năng":"Enjoy all features","Đang tạo…":"Creating…","Đang lưu…":"Saving…","Đang cập nhật…":"Updating…","Đang tải…":"Loading…","Đang gửi…":"Sending…",
   "Chọn ảnh đại diện":"Choose profile picture","Lưu thông tin":"Save profile","Cập nhật mật khẩu":"Update password","Đã lưu cài đặt thành công.":"Settings saved successfully."
 
