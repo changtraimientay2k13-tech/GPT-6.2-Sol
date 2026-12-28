@@ -79,29 +79,49 @@ export default function MemberPortal() {
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
     let alive=true;
     let authEventSeen=false;
+    const resetAccountScopedState=()=>{
+      setDrawerOpen(false);setNotice("");setProfileName("");setProfileAvatar("");setAvatarFile(null);
+      setWalletBalanceVnd(0);setWalletTokenBalance(0);setWalletTransactions([]);setDepositOrder(null);
+      setDeveloperDevices([]);setDeveloperSelected(null);setDeveloperHistory(null);
+      setDeveloperPassword("");setDeveloperUnlocked(false);setDeveloperLoading(false);
+      setDeveloperMode(false);setEmailNotifications(true);setSettingsFeedback(null);
+      setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
+      setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
+      setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
+      setWalletLoading(false);setCheckingDeposit(false);setCreatingOrder(false);setRequestBusy(false);
+      localStorage.removeItem("sol-developer-mode");
+    };
     const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
       authEventSeen=true;
       const nextUserId=nextSession?.user?.id??null;
-      setSession(nextSession);
-      // INITIAL_SESSION establishes the current identity; it is not an account switch.
+      // Keep only the previous identity marker for this browser tab. It lets
+      // the portal detect A -> sign-out -> B, not just A -> B in one event.
+      const previousUserId=sessionStorage.getItem("sol-last-auth-user-id");
       if(event==="INITIAL_SESSION"){
+        if(nextUserId && previousUserId && previousUserId!==nextUserId){
+          sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
+          window.location.replace(window.location.href);
+          return;
+        }
+        if(nextUserId)sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
         activeUserIdRef.current=nextUserId;
+        setSession(nextSession);
         return;
       }
+      setSession(nextSession);
+      if(nextUserId && previousUserId && previousUserId!==nextUserId){
+        sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
+        activeUserIdRef.current=nextUserId;
+        resetAccountScopedState();
+        // Recreate the page from the new Supabase session so no React state,
+        // pending overlay, disabled control, or old account data can leak over.
+        window.location.replace(window.location.href);
+        return;
+      }
+      if(nextUserId)sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
       if(activeUserIdRef.current!==nextUserId){
         activeUserIdRef.current=nextUserId;
-        // Never carry private UI state from one signed-in account to another.
-        setDrawerOpen(false);setNotice("");setProfileName("");setProfileAvatar("");setAvatarFile(null);
-        setWalletBalanceVnd(0);setWalletTokenBalance(0);setWalletTransactions([]);setDepositOrder(null);
-        setDeveloperDevices([]);setDeveloperSelected(null);setDeveloperHistory(null);
-        setDeveloperPassword("");setDeveloperUnlocked(false);setDeveloperLoading(false);
-        setDeveloperMode(false);setEmailNotifications(true);setSettingsFeedback(null);
-        setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
-        setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
-        setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
-        // Language/theme are device preferences, not account-switch state.
-        // The newly signed-in profile may apply its own saved language below.
-        localStorage.removeItem("sol-developer-mode");
+        resetAccountScopedState();
       }
     });
     supabase.auth.getSession().then(({data,error})=>{
