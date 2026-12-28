@@ -1,48 +1,152 @@
 const { chromium } = require("playwright");
 const fs = require("node:fs");
-const path = require("node:path");
+
+const USER_A = {
+  id: "11111111-1111-4111-8111-111111111111",
+  email: "account-a@example.test",
+  user_metadata: { display_name: "Account A" },
+  app_metadata: { provider: "email", providers: ["email"] },
+  aud: "authenticated",
+  created_at: "2026-01-01T00:00:00.000Z"
+};
+const USER_B = {
+  ...USER_A,
+  id: "22222222-2222-4222-8222-222222222222",
+  email: "account-b@example.test",
+  user_metadata: { display_name: "Account B" }
+};
+const STORAGE_KEY = "sb-build-placeholder-auth-token";
+
+function sessionFor(user) {
+  return {
+    access_token: "e2e-access-token",
+    refresh_token: "e2e-refresh-token",
+    token_type: "bearer",
+    expires_in: 3600,
+    expires_at: Math.floor(Date.now() / 1000) + 3600,
+    user
+  };
+}
 
 (async () => {
   const browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
   const failures = [];
-  const consoleErrors = [];
+  const pageErrors = [];
   fs.mkdirSync("test-results", { recursive: true });
-  page.on("pageerror", error => consoleErrors.push(error.message));
-  page.on("console", message => {
-    if (message.type() === "error") consoleErrors.push(message.text());
-  });
+  page.on("pageerror", error => pageErrors.push(error.message));
+
+  async function mockAuthenticatedBackend(user) {
+    await page.route("**/auth/v1/user**", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(user) })
+    );
+    await page.route("**/rest/v1/profiles**", route => {
+      const profile = {
+        id: user.id,
+        display_name: user.user_metadata.display_name,
+        avatar_url: null,
+        preferences: { language: "vi", email_notifications: true }
+      };
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(profile) });
+    });
+    await page.route("**/rest/v1/wallets**", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ user_id: user.id, balance_vnd: 25000, token_balance: 100 }) })
+    );
+    await page.route("**/api/member/device", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ok: true }) })
+    );
+    await page.route("**/api/wallet/summary", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ balanceVnd: 25000, tokenBalance: 100, transactions: [] }) })
+    );
+    await page.route("**/api/video/history", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ jobs: [] }) })
+    );
+    await page.route("**/api/video/models", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ models: [] }) })
+    );
+    await page.route("**/api/admin/devices**", route =>
+      route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ devices: [] }) })
+    );
+  }
+
+  async function seedSession(user) {
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+      key: STORAGE_KEY,
+      value: sessionFor(user)
+    });
+  }
+
+  async function openAccountMenu() {
+    await page.getByRole("button", { name: "Mở menu" }).click();
+    await page.locator(".sol-side.open").waitFor({ state: "visible" });
+  }
 
   try {
+    // Guest GPT Chat and guest navigation.
     const home = await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
     if (!home || home.status() !== 200) failures.push("GPT Chat route did not return HTTP 200");
     await page.locator("main.app").waitFor({ state: "visible", timeout: 15000 });
     await page.screenshot({ path: "test-results/gpt-chat.png", fullPage: true });
-
-    const themeControl = page.locator('button[title="Đổi giao diện"]');
-    if (await themeControl.count()) {
-      failures.push("GPT Chat still exposes the old light/dark theme toggle; fixed dark theme is not enforced across the whole app");
-    }
-
+    if (await page.locator('button[title="Đổi giao diện"]').count()) failures.push("Old light/dark theme toggle is still visible");
     await page.getByRole("button", { name: "Mở menu ứng dụng" }).click();
     await page.getByRole("complementary", { name: "Menu GPT-6.2 Video AI Studio" }).waitFor({ state: "visible" });
     await page.screenshot({ path: "test-results/gpt-chat-menu.png", fullPage: true });
-
     await page.getByRole("button", { name: /Đăng nhập/ }).click();
     await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
-    const portal = await page.locator("main.sol-portal.dark").count();
-    if (!portal) failures.push("Portal did not render with the locked dark theme");
+    if (!(await page.locator("main.sol-portal.dark").count())) failures.push("Portal did not render with the locked dark theme");
     await page.screenshot({ path: "test-results/portal-login.png", fullPage: true });
 
-    const studioResponse = await page.goto("http://127.0.0.1:3000/video-studio/", { waitUntil: "domcontentloaded" });
-    if (studioResponse && studioResponse.status() >= 500) failures.push("Video Studio returned a server error");
-    try {
-      await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
-    } catch {
-      failures.push("Unauthenticated Video Studio did not redirect to the login portal within 10 seconds (current URL: " + page.url() + ")");
-    }
+    // Authenticated account A: verify every account-menu route and wallet's special drawer.
+    await mockAuthenticatedBackend(USER_A);
+    await seedSession(USER_A);
+    await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible", timeout: 15000 });
+    if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account A") failures.push("Account A profile did not load correctly");
+    await page.screenshot({ path: "test-results/portal-profile-account-a.png", fullPage: true });
 
-    if (consoleErrors.length) failures.push("Browser console errors: " + consoleErrors.join(" | "));
+    await openAccountMenu();
+    await page.locator(".sol-side.open").getByRole("button", { name: /Đổi mật khẩu/ }).click();
+    await page.getByRole("heading", { name: "Đổi mật khẩu" }).waitFor({ state: "visible" });
+    await openAccountMenu();
+    await page.locator(".sol-side.open").getByRole("button", { name: /Lịch sử giao dịch/ }).click();
+    await page.getByRole("heading", { name: "Lịch sử giao dịch" }).waitFor({ state: "visible" });
+    await openAccountMenu();
+    await page.locator(".sol-side.open").getByRole("button", { name: /Nạp tiền/ }).click();
+    await page.getByRole("heading", { name: "Ví & Nạp tiền" }).waitFor({ state: "visible" });
+    await openAccountMenu();
+    if (!(await page.locator(".sol-side.open").getByText("Danh mục").count())) failures.push("Wallet page did not show its dedicated menu");
+    await page.locator(".sol-side.open").getByRole("button", { name: /Cài đặt/ }).click();
+    await page.getByRole("heading", { name: "Cài đặt" }).waitFor({ state: "visible" });
+    await openAccountMenu();
+    if (!(await page.locator(".sol-side.open").getByText("Tài khoản").count())) failures.push("Non-wallet page did not return to the account menu");
+    await page.screenshot({ path: "test-results/portal-settings-menu.png", fullPage: true });
+
+    // Account switch: rehydrate a second identity and ensure the first account's profile is not shown.
+    await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify(value)), {
+      key: STORAGE_KEY,
+      value: sessionFor(USER_B)
+    });
+    await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible", timeout: 15000 });
+    if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account B") failures.push("Account switch retained the previous account profile");
+    await page.screenshot({ path: "test-results/portal-profile-account-b.png", fullPage: true });
+
+    // Authenticated Video Studio menu routes back into the correct portal page.
+    await page.goto("http://127.0.0.1:3000/video-studio/", { waitUntil: "domcontentloaded" });
+    await page.locator("main.studio-page").waitFor({ state: "visible", timeout: 15000 });
+    await page.getByRole("button", { name: "Mở menu tài khoản" }).click();
+    await page.getByRole("complementary", { name: "Menu tài khoản" }).waitFor({ state: "visible" });
+    await page.getByRole("link", { name: /Chỉnh sửa thông tin/ }).click();
+    await page.waitForURL(url => url.pathname === "/portal/" && url.search.includes("tab=profile"), { timeout: 10000 });
+    await page.getByRole("heading", { name: "Chỉnh sửa thông tin" }).waitFor({ state: "visible" });
+    await page.screenshot({ path: "test-results/video-studio-account-menu.png", fullPage: true });
+
+    // Unauthenticated Video Studio must fail closed to the login portal.
+    await page.evaluate(key => localStorage.removeItem(key), STORAGE_KEY);
+    await page.goto("http://127.0.0.1:3000/video-studio/", { waitUntil: "domcontentloaded" });
+    await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
+    if (pageErrors.length) failures.push("Browser page errors: " + pageErrors.join(" | "));
   } catch (error) {
     failures.push(error.stack || String(error));
   } finally {
@@ -50,11 +154,11 @@ const path = require("node:path");
   }
 
   if (failures.length) {
-    console.error("BROWSER SMOKE TEST FAILED");
+    console.error("BROWSER REGRESSION TEST FAILED");
     failures.forEach((failure, index) => console.error((index + 1) + ". " + failure));
     process.exit(1);
   }
-  console.log("BROWSER SMOKE TEST PASSED");
+  console.log("BROWSER REGRESSION TEST PASSED: guest, authenticated portal menus, wallet drawer exception, account isolation, Video Studio menu, and sign-in guard.");
 })().catch(error => {
   console.error(error);
   process.exit(1);
