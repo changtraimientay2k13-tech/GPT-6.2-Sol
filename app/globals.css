@@ -1583,3 +1583,6 @@ button {
 .video-price-row small{display:block;margin-top:2px;color:#9bb9c5;font-size:10px;font-weight:500}
 .video-price-footer{padding:12px 20px;border-top:1px solid rgba(20,241,229,.18);color:#9bb9c5;font-size:11px}
 @media(max-width:600px){.video-price-overlay{padding:10px}.video-price-dialog{max-height:88dvh;border-radius:15px}.video-price-header{padding:17px 15px 13px}.video-price-list{padding:4px 14px}.video-price-row{font-size:12px}}
+
+/* Video Studio: compact return control and keep the header clear on mobile. */
+.studio-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px}.studio-header-left{display:flex;align-items:center;gap:12px;min-width:0}.studio-back-button{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:#0D1F33}.studio-page-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.studio-menu-button{width:42px;height:42px;border:1px solid #176b68;border-radius:12px;color:#14F1E5;background:#0D1F33}.sol-portal-back{margin-left:auto;flex:none;border:1px solid #176b68;border-radius:10px;background:#0D1F33;color:#14F1E5;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer}@media(max-width:480px){.studio-header-left{gap:9px}.studio-page-title{font-size:17px}.sol-portal-back{padding:8px 9px;font-size:11px}}
