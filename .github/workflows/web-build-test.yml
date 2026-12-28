@@ -7,6 +7,7 @@ on:
       - feature/member-portal-wallet
     paths:
       - "app/**"
+      - "app/globals.css"
       - "components/**"
       - "lib/**"
       - "package.json"
