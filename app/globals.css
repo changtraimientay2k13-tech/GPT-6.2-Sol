@@ -1586,3 +1586,55 @@ button {
 
 /* Video Studio: compact return control and keep the header clear on mobile. */
 .studio-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 2px}.studio-header-left{display:flex;align-items:center;gap:12px;min-width:0}.studio-back-button{width:40px;min-width:40px;height:40px;min-height:40px;padding:0;border-radius:12px;background:#0D1F33}.studio-page-title{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.studio-menu-button{width:42px;height:42px;border:1px solid #176b68;border-radius:12px;color:#14F1E5;background:#0D1F33}.sol-portal-back{margin-left:auto;flex:none;border:1px solid #176b68;border-radius:10px;background:#0D1F33;color:#14F1E5;padding:9px 12px;font-size:12px;font-weight:700;cursor:pointer}@media(max-width:480px){.studio-header-left{gap:9px}.studio-page-title{font-size:17px}.sol-portal-back{padding:8px 9px;font-size:11px}}
+
+
+/* Single authoritative iOS account-drawer layer. Keep the existing layout;
+   eliminate competing appended drawer rules and guarantee touch targets. */
+.studio-drawer-backdrop{
+  position:fixed!important;
+  inset:0!important;
+  z-index:2147483000!important;
+  display:block!important;
+  width:100vw!important;
+  height:100dvh!important;
+  border:0!important;
+  padding:0!important;
+  background:rgba(0,0,0,.62)!important;
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+}
+.studio-account-drawer{
+  position:fixed!important;
+  inset:0 auto 0 0!important;
+  z-index:2147483001!important;
+  display:flex!important;
+  flex-direction:column!important;
+  width:min(360px,88vw)!important;
+  max-width:88vw!important;
+  max-height:100dvh!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  overscroll-behavior:contain!important;
+  -webkit-overflow-scrolling:touch!important;
+  touch-action:pan-y!important;
+  pointer-events:auto!important;
+  isolation:isolate!important;
+  background:linear-gradient(165deg,#0D1F33 0%,#0D1F33 72%,#091827 100%)!important;
+  border-right:1px solid rgba(20,241,229,.42)!important;
+  color:#edf8ff!important;
+}
+.studio-account-drawer button,
+.studio-account-drawer a{
+  pointer-events:auto!important;
+  touch-action:manipulation!important;
+  -webkit-tap-highlight-color:transparent;
+}
+.studio-account-drawer .studio-drawer-top button{
+  position:relative;
+  z-index:1;
+  min-width:40px;
+  min-height:40px;
+}
+@media(max-width:600px){
+  .studio-account-drawer{width:min(360px,88vw)!important;max-width:88vw!important}
+}
