@@ -6,7 +6,7 @@ export const runtime="nodejs";
 const terminal=new Set(["completed","succeeded","success","failed","error","cancelled"]);
 export async function GET(req:NextRequest){
  const user=await getAuthenticatedUser(req);if(!user)return NextResponse.json({error:"Phiên đăng nhập hết hạn."},{status:401});
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SERVICE_ROLE_KEY;
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!service)return NextResponse.json({error:"Máy chủ chưa cấu hình Supabase."},{status:503});
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data,error}=await admin.from("video_jobs").select("id,provider_job_id,retry_parent_id,retry_number,model,prompt,status,video_url,cost_vnd,token_cost,created_at,error_message").eq("user_id",user.id).order("created_at",{ascending:false}).limit(50);
