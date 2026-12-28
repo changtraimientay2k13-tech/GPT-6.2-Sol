@@ -72,7 +72,7 @@ const translations: Record<string,string> = {
   "Tương đương":"Equivalent to","giá đã giảm 30%.":"30% discounted price.",
   "Đang tải danh sách model từ A6API...":"Loading models from A6API...",
   "Chưa nhận được model video. Cần xác minh danh mục model/endpoint của A6API.":"No video models received. Verify the A6API model catalog/endpoint.",
-  "Cần admin đối soát":"Requires administrator review","Đã thất bại":"Failed",
+  "Cần admin đối soát":"Requires administrator review"
   "Giá phải được cấu hình từ bảng giá đã xác minh của A6API. Không gửi lại tác vụ nếu lần trước chưa rõ trạng thái để tránh phát sinh phí trùng.":"Prices must match the verified A6API price list. Do not resubmit a task with an unknown status to avoid duplicate charges.",
   "Không tải được ảnh. Kiểm tra cấu hình kho ảnh avatars:":"Could not upload the image. Check the avatars storage configuration:",
   "Đã cập nhật hồ sơ thành công.":"Profile updated successfully.",
@@ -91,20 +91,18 @@ const translations: Record<string,string> = {
   "Chuyển sai hoặc thiếu nội dung sẽ không được tự động cộng Token; cần liên hệ quản trị viên để đối soát.":"Incorrect or missing transfer details will not be credited automatically. Contact the administrator for review.",
   "Vui lòng chờ 1–3 phút để giao dịch được ghi nhận sau khi ngân hàng xác nhận. Token chỉ được cộng sau khi giao dịch được xác minh.":"Allow 1–3 minutes for the transaction to be recorded after bank confirmation. Tokens are credited only after verification.",
   "Mỗi lần nạp hãy tạo mã riêng và nhập đúng mã đó khi chuyển khoản. Quét QR NAPAS tĩnh có thể không phát sinh webhook từ SePay; để tự động đối soát, cần kiểm tra loại giao dịch QR với ngân hàng/SePay trước.":"Create a unique code for each top-up and enter it exactly in the transfer description. Static NAPAS QR payments may not trigger a SePay webhook; confirm QR transaction support with the bank/SePay for automatic reconciliation.",
-  "Chủ tài khoản ngân hàng:":"Bank account holder:",
-  "Chưa tạo mã nạp tiền":"No top-up code created","Đã thanh toán":"Paid","Đang chờ thanh toán":"Awaiting payment",
+  "Chủ tài khoản ngân hàng:":"Bank account holder:""Đã thanh toán":"Paid","Đang chờ thanh toán":"Awaiting payment",
   "Đã hết hạn":"Expired","Cần đối soát":"Requires review","Sao chép":"Copy",
   "Tạo mã nạp tiền":"Create top-up code","Kiểm tra giao dịch":"Check transaction",
   "Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.":"Supabase is not configured on Vercel. Add the environment variables and redeploy.",
   "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại.":"Invalid session. Please sign in again.",
   "Không tìm thấy hồ sơ để lưu. Vui lòng đăng xuất rồi đăng nhập lại.":"Profile not found. Please sign out and sign in again.",
   "Không lưu được cài đặt. Vui lòng thử lại.":"Could not save settings. Please try again.",
-  "Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này.":"Could not sync settings to your account. Your choice is still saved on this device."
+  "Không đồng bộ được cài đặt lên tài khoản. Lựa chọn vẫn được giữ trên thiết bị này.":"Could not sync settings to your account. Your choice is still saved on this device.",
   "Thay đổi được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Changes apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
   "Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.":"Dark mode and language apply immediately, are saved on this device and synced to your account. Save the remaining options with the button below.",
   "Trải nghiệm đầy đủ tính năng":"Enjoy all features","Đang tạo…":"Creating…","Đang lưu…":"Saving…","Đang cập nhật…":"Updating…","Đang tải…":"Loading…","Đang gửi…":"Sending…",
-  "Chọn ảnh đại diện":"Choose profile picture","Lưu thông tin":"Save profile","Cập nhật mật khẩu":"Update password","Đã lưu cài đặt thành công.":"Settings saved successfully."
-
+  "Chọn ảnh đại diện":"Choose profile picture","Lưu thông tin":"Save profile","Cập nhật mật khẩu":"Update password"
 };
 
 const attributeTranslations: Record<string,string> = {
