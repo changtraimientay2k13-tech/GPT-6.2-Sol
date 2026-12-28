@@ -1548,3 +1548,5 @@ button {
 .studio-account-nav a{color:#edf8ff!important;border-bottom-color:rgba(20,241,229,.14)!important}
 .studio-account-nav a>svg:first-child,.studio-account-nav a>svg:last-child{color:#14F1E5!important}
 .studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(20,241,229,.09)!important}
+
+.studio-retry{display:inline-flex;align-items:center;justify-content:center;margin-top:8px;padding:7px 11px;border:1px solid #267b67;border-radius:8px;background:#123b32;color:#91efd0;font-size:11px;font-weight:700;cursor:pointer}.studio-retry:disabled{opacity:.45;cursor:not-allowed}.studio-retry:active{background:#195342}
