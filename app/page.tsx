@@ -669,7 +669,7 @@ export default function Home() {
         <div className="video-price-overlay" role="presentation" onClick={() => setPriceListOpen(false)}>
           <section className="video-price-dialog" role="dialog" aria-modal="true" aria-labelledby="video-price-title" onClick={(event) => event.stopPropagation()}>
             <header className="video-price-header">
-              <div><span className="video-price-eyebrow">VIDEO AI STUDIO</span><h2 id="video-price-title">Bảng giá Video AI</h2><p>18 model · Đã giảm 30% · 1 Token = 250đ</p></div>
+              <div><span className="video-price-eyebrow">VIDEO AI STUDIO</span><h2 id="video-price-title">Bảng giá Video AI</h2><p>18 model · Giá hiện tại · 1 Token = 250đ</p></div>
               <button type="button" aria-label="Đóng bảng giá" onClick={() => setPriceListOpen(false)}><X size={21}/></button>
             </header>
             <div className="video-price-list">
