@@ -48,6 +48,10 @@ export default function MemberPortal() {
   const [language,setLanguage]=useState<"vi"|"en">("vi");
   const [settingsFeedback,setSettingsFeedback]=useState<{kind:"success"|"error";text:string}|null>(null);
   const [developerMode,setDeveloperMode]=useState(false);
+  const [developerDevices,setDeveloperDevices]=useState<any[]>([]);
+  const [developerSelected,setDeveloperSelected]=useState<any|null>(null);
+  const [developerHistory,setDeveloperHistory]=useState<any|null>(null);
+  const [developerLoading,setDeveloperLoading]=useState(false);
   const [policyOpen,setPolicyOpen]=useState<"terms"|"privacy"|"refund"|null>(null);
   const [settingsBusy,setSettingsBusy]=useState(false);
   const [requestSubject,setRequestSubject]=useState("");
@@ -55,7 +59,7 @@ export default function MemberPortal() {
   const [requestBusy,setRequestBusy]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const logged=!!session?.user;
-  const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings]] as const;
+  const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings],["developer","Chế độ nhà phát triển",Code2]] as const;
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
 
@@ -71,7 +75,7 @@ export default function MemberPortal() {
     const requestedTab=new URLSearchParams(window.location.search).get("tab");
     const aliases:Record<string,string>={transactions:"history"};
     const resolvedTab=requestedTab?(aliases[requestedTab]||requestedTab):null;
-    if(resolvedTab && ["studio","overview","activate","wallet","tokens","history","support","settings","profile","password","api","report"].includes(resolvedTab)) setTab(resolvedTab);
+    if(resolvedTab && ["studio","overview","activate","wallet","tokens","history","support","settings","profile","password","api","report","developer"].includes(resolvedTab)) setTab(resolvedTab);
   },[]);
   useEffect(()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
@@ -97,7 +101,7 @@ export default function MemberPortal() {
     // Do not let unknown account-menu links fall back to the old studio interstitial.
     const aliases:Record<string,string>={transactions:"history"};
     const resolvedTab=aliases[requestedTab]||requestedTab;
-    if(!["overview","activate","wallet","tokens","history","support","settings","profile","password","api","report"].includes(resolvedTab)){
+    if(!["overview","activate","wallet","tokens","history","support","settings","profile","password","api","report","developer"].includes(resolvedTab)){
       window.location.replace("/portal/?tab=overview");
     }
   },[session?.user?.id]);
@@ -131,6 +135,24 @@ export default function MemberPortal() {
   useEffect(()=>{
     if(drawerOpen && logged && tab!=="wallet") void loadWalletSummary();
   },[drawerOpen,logged,tab,session?.access_token]);
+  useEffect(()=>{
+    if(!session?.access_token)return;
+    let deviceKey=localStorage.getItem("sol-device-key");
+    if(!deviceKey){deviceKey=crypto.randomUUID().replace(/-/g,"");localStorage.setItem("sol-device-key",deviceKey);}
+    const ua=navigator.userAgent;
+    const deviceName=/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)?"iPad":/Android/.test(ua)?"Thiết bị Android":/Macintosh/.test(ua)?"Mac":/Windows/.test(ua)?"Windows PC":"Thiết bị web";
+    void fetch("/api/member/device",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({deviceKey,deviceName,userAgent:ua,platform:navigator.platform})});
+  },[session?.access_token]);
+  const loadDeveloperDevices=async()=>{
+    if(!session?.access_token)return;setDeveloperLoading(true);setNotice("");
+    try{const response=await fetch("/api/admin/devices",{headers:{Authorization:`Bearer ${session.access_token}`}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được thiết bị.");setDeveloperDevices(data.devices||[]);setDeveloperSelected(null);setDeveloperHistory(null);}
+    catch(e){setNotice(e instanceof Error?e.message:"Không tải được thiết bị.");}finally{setDeveloperLoading(false);}
+  };
+  const openDeveloperDevice=async(device:any)=>{
+    if(!session?.access_token)return;setDeveloperSelected(device);setDeveloperHistory(null);setDeveloperLoading(true);setNotice("");
+    try{const response=await fetch("/api/admin/devices?userId="+encodeURIComponent(device.user_id),{headers:{Authorization:`Bearer ${session.access_token}`}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được lịch sử.");setDeveloperHistory(data);}
+    catch(e){setNotice(e instanceof Error?e.message:"Không tải được lịch sử.");}finally{setDeveloperLoading(false);}
+  };
   const persistPreference=async(keyName:string,value:unknown)=>{
     if(!supabase||!session?.user)return;
     try{
@@ -562,6 +584,11 @@ export default function MemberPortal() {
         </>}
       </aside>
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
+      {tab==="developer"&&<div style={{...panel,background:"#0D1F33",color:"#e8f6f7",border:"1px solid #164257"}}>
+        <div className="sol-row" style={{gap:12,flexWrap:"wrap"}}><div><h3 style={{margin:"0 0 5px",color:"#14F1E5"}}><Code2 size={20} style={{verticalAlign:"middle",marginRight:8}}/>Chế độ nhà phát triển</h3><p style={{margin:0,color:"#a8c2ca",fontSize:13}}>Thiết bị đã đăng nhập và lịch sử giao dịch theo từng tài khoản.</p></div><button type="button" onClick={loadDeveloperDevices} disabled={developerLoading} style={{...btn,background:"linear-gradient(90deg,#1BF2F2,#22C3D6)",color:"#06252c"}}>{developerLoading?"Đang tải…":"Làm mới"}</button></div>
+        {!developerSelected?<div style={{display:"grid",gap:10,marginTop:18}}>{developerDevices.length===0?<p style={{color:"#a8c2ca"}}>Chưa có thiết bị được ghi nhận. Thiết bị sẽ xuất hiện sau khi người dùng đăng nhập và mở ứng dụng.</p>:developerDevices.map((device:any)=><button key={device.id} type="button" onClick={()=>openDeveloperDevice(device)} style={{display:"flex",alignItems:"center",gap:13,textAlign:"left",padding:15,borderRadius:15,border:"1px solid #205064",background:"#102b40",color:"#e8f6f7"}}><span style={{width:42,height:42,borderRadius:12,display:"grid",placeItems:"center",background:"#123e50",color:"#14F1E5"}}><Phone size={22}/></span><span style={{flex:1,minWidth:0}}><b>{device.device_name}</b><small style={{display:"block",color:"#a8c2ca"}}>{device.display_name||"Tài khoản"} · {new Date(device.last_seen_at).toLocaleString("vi-VN")}</small></span><ChevronRight color="#14F1E5"/></button>)}</div>:
+        <div style={{marginTop:18}}><button className="sol-action" type="button" onClick={()=>{setDeveloperSelected(null);setDeveloperHistory(null);}} style={{marginBottom:15,color:"#14F1E5"}}>← Quay lại danh sách thiết bị</button><h3>{developerSelected.device_name}</h3><p style={{color:"#a8c2ca",fontSize:13}}>Tài khoản: {developerHistory?.profile?.display_name||developerSelected.user_id}</p>{developerLoading?<p>Đang tải lịch sử…</p>:developerHistory&&<><div style={{display:"flex",gap:12,flexWrap:"wrap",margin:"14px 0"}}><div style={{background:"#102b40",padding:14,borderRadius:12}}>Số dư ví<br/><b>{money(Number(developerHistory.wallet?.balance_vnd||0))}</b></div><div style={{background:"#102b40",padding:14,borderRadius:12}}>Token<br/><b>{Number(developerHistory.wallet?.token_balance||0).toLocaleString("vi-VN")}</b></div></div>{!developerHistory.transactions?.length?<p style={{color:"#a8c2ca"}}>Tài khoản này chưa có giao dịch.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",borderBottom:"1px solid #205064"}}><th style={{padding:10}}>Thời gian</th><th style={{padding:10}}>Nội dung</th><th style={{padding:10,textAlign:"right"}}>Số tiền</th></tr></thead><tbody>{developerHistory.transactions.map((tx:any)=><tr key={tx.id} style={{borderBottom:"1px solid #205064"}}><td style={{padding:10,whiteSpace:"nowrap"}}>{new Date(tx.created_at).toLocaleString("vi-VN")}</td><td style={{padding:10}}>{tx.description||tx.transaction_type}</td><td style={{padding:10,textAlign:"right",whiteSpace:"nowrap"}}>{money(Number(tx.amount_vnd||0))}</td></tr>)}</tbody></table></div>}</>}</div>}
+      </div>}
       {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><div style={{display:"grid",gap:14,maxWidth:560}}><div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><div style={{width:88,height:88,borderRadius:"50%",overflow:"hidden",border:"2px solid var(--line)",background:"var(--soft)",display:"grid",placeItems:"center"}}>{avatarFile?<img src={URL.createObjectURL(avatarFile)} alt="Ảnh đại diện mới" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profileAvatar?<img src={profileAvatar} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={38}/>}</div><label className="sol-action" style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}><Camera size={17}/> Chọn ảnh đại diện<input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>setAvatarFile(e.target.files?.[0]||null)}/></label></div><label>Tên hiển thị</label><input className="sol-input" maxLength={40} value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Nhập tên hiển thị"/><label>Email tài khoản</label><input className="sol-input" value={session?.user.email||""} disabled/><button style={btn} disabled={profileBusy} onClick={saveProfile}><Save size={16} style={{verticalAlign:"middle",marginRight:7}}/>{profileBusy?"Đang lưu…":"Lưu thông tin"}</button><small className="sol-muted">Ảnh JPG, PNG hoặc WebP, tối đa 2 MB.</small></div></div>}
       {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><div style={{display:"grid",gap:12,maxWidth:480}}><label>Mật khẩu hiện tại</label><input className="sol-input" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/><label>Mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Ít nhất 8 ký tự"/><label>Nhập lại mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Xác nhận mật khẩu mới"/><button style={btn} disabled={passwordBusy} onClick={changePassword}>{passwordBusy?"Đang cập nhật…":"Cập nhật mật khẩu"}</button><button className="sol-action" onClick={resetPassword} disabled={busy}>Gửi liên kết đặt lại qua email</button></div></div>}
       {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
