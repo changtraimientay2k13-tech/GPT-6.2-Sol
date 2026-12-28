@@ -79,10 +79,16 @@ export default function MemberPortal() {
   useEffect(()=>{
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
     let alive=true;
-    supabase.auth.getSession().then(({data,error})=>{if(alive){if(error)setNotice(error.message);setSession(data.session);}});
-    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,nextSession)=>{
+    let authEventSeen=false;
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((event,nextSession)=>{
+      authEventSeen=true;
       const nextUserId=nextSession?.user?.id??null;
       setSession(nextSession);
+      // INITIAL_SESSION establishes the current identity; it is not an account switch.
+      if(event==="INITIAL_SESSION"){
+        activeUserIdRef.current=nextUserId;
+        return;
+      }
       if(activeUserIdRef.current!==nextUserId){
         activeUserIdRef.current=nextUserId;
         // Never carry private UI state from one signed-in account to another.
@@ -97,11 +103,19 @@ export default function MemberPortal() {
         setLanguage("vi");
         localStorage.removeItem("sol-developer-mode");
         localStorage.setItem("sol-portal-theme","dark");
+        localStorage.setItem("sol-language","vi");
         document.documentElement.lang="vi";
         window.dispatchEvent(new CustomEvent("sol-theme-change",{detail:"dark"}));
         window.dispatchEvent(new CustomEvent("sol-language-change",{detail:"vi"}));
       }
     });
+    supabase.auth.getSession().then(({data,error})=>{
+      if(alive&&!authEventSeen){
+        if(error)setNotice(error.message);
+        setSession(data.session);
+        activeUserIdRef.current=data.session?.user?.id??null;
+      }
+    }).catch(error=>{if(alive)setNotice(error instanceof Error?error.message:"Không kiểm tra được phiên đăng nhập.");});
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   useEffect(()=>{
