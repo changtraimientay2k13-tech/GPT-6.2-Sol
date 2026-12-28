@@ -6,7 +6,7 @@ export const runtime="nodejs";
 export const maxDuration=300;
 export async function POST(req:NextRequest){
  const user=await getAuthenticatedUser(req);if(!user)return NextResponse.json({error:"Phiên đăng nhập hết hạn."},{status:401});
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,key=process.env.A6API_API_KEY,base=(process.env.A6API_BASE_URL||"https://api-a6api.asia/v1").replace(/\/+$/,"");
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,key=process.env.A6API_API_KEY,base=(process.env.A6API_BASE_URL||"https://api.a6api.co/v1").replace(/\/+$/,"").replace(/^https?:\/\/api-a6api\.asia(?=\/|$)/i,"https://api.a6api.co");
  if(!url||!service)return NextResponse.json({error:"Máy chủ chưa cấu hình Supabase."},{status:503});
  if(!key)return NextResponse.json({error:"Máy chủ chưa cấu hình A6API_API_KEY."},{status:503});
  let body:{jobId?:unknown};try{body=await req.json();}catch{return NextResponse.json({error:"Dữ liệu tạo lại không hợp lệ."},{status:400});}
