@@ -1517,3 +1517,14 @@ button {
 .studio-profile{border-bottom-color:rgba(20,241,229,.22)!important}.studio-profile-avatar{background:linear-gradient(145deg,#087f91,#07516a)!important}
 .studio-token-balance{border-color:#168c9a!important;background:#07313d!important;color:#75f5f2!important}
 .studio-account-nav a{border-bottom-color:rgba(20,241,229,.16)!important;color:#dff8fb!important}.studio-account-nav a>svg:first-child{color:#42e5ec!important}.studio-account-nav a>svg:last-child{color:#7abfc8!important}.studio-account-nav a:hover,.studio-account-nav a:active{background:rgba(20,218,226,.1)!important}
+
+
+/* Light appearance for the video studio, driven by the account theme setting. */
+.studio-page.light-mode{--sbg:#f4f7f8;--spanel:#ffffff;--stext:#17232b;--smuted:#64727c;--sline:#d7e0e4;background:radial-gradient(ellipse at 50% -15%,#d9f4ec 0,transparent 48%),var(--sbg);color:var(--stext)}
+.studio-page.light-mode .studio-card,.studio-page.light-mode .studio-price{background:var(--spanel);border-color:var(--sline);color:var(--stext)}
+.studio-page.light-mode .studio-prompt,.studio-page.light-mode .studio-options select{background:#f8fbfc;color:var(--stext);border-color:var(--sline)}
+.studio-page.light-mode .studio-upload{color:var(--stext);border-color:#aabac2}
+.studio-page.light-mode .studio-style-card{background:#eaf3f5;color:#17232b;border-color:#c4d6dc}
+.studio-page.light-mode .studio-account-drawer{background:linear-gradient(160deg,#f4fffb,#e7f3ef);border-color:#b9d9ce;color:#17232b}
+.studio-page.light-mode .studio-drawer-top button,.studio-page.light-mode .studio-account-nav a{color:#17232b}
+.studio-page.light-mode .studio-profile-info span,.studio-page.light-mode .studio-token-balance{color:#52636c}
