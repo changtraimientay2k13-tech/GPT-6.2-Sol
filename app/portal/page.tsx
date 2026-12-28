@@ -99,11 +99,9 @@ export default function MemberPortal() {
         setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
         setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
         setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
-        setLanguage("vi");
+        // Language/theme are device preferences, not account-switch state.
+        // The newly signed-in profile may apply its own saved language below.
         localStorage.removeItem("sol-developer-mode");
-        localStorage.setItem("sol-language","vi");
-        document.documentElement.lang="vi";
-        window.dispatchEvent(new CustomEvent("sol-language-change",{detail:"vi"}));
       }
     });
     supabase.auth.getSession().then(({data,error})=>{
