@@ -96,9 +96,12 @@ function sessionFor(user) {
     await page.getByRole("button", { name: "Mở menu ứng dụng" }).click();
     await page.getByRole("complementary", { name: "Menu GPT-6.2 Video AI Studio" }).waitFor({ state: "visible" });
     await page.screenshot({ path: "test-results/gpt-chat-menu.png", fullPage: true });
-    await page.getByRole("button", { name: /Đăng nhập/ }).click();
+    await page.getByRole("link", { name: /Đăng nhập/ }).click();
     await page.waitForURL(url => url.pathname === "/portal" || url.pathname.startsWith("/portal/"), { timeout: 10000 });
     if (!(await page.locator("main.sol-portal.dark").count())) failures.push("Portal did not render with the locked dark theme");
+    await page.locator('input[type="email"]').waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('input[type="password"]').waitFor({ state: "visible", timeout: 10000 });
+    if (!(await page.getByRole("button", { name: /Tiếp tục với Google/ }).isVisible())) failures.push("Portal login form did not expose the Google sign-in action");
     await page.screenshot({ path: "test-results/portal-login.png", fullPage: true });
 
     // Authenticated account A: verify every account-menu route and wallet's special drawer.
