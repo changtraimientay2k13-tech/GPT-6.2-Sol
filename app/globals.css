@@ -1626,3 +1626,10 @@ button {
 @media(max-width:600px){
   .studio-account-drawer{width:min(360px,88vw)!important;max-width:88vw!important}
 }
+
+
+/* iOS Video AI account drawer: visible menu rows must remain above the dimmer layer. */
+.studio-drawer-backdrop{z-index:2147483000!important;pointer-events:auto!important;touch-action:manipulation!important}
+.studio-account-drawer{z-index:2147483001!important;pointer-events:auto!important;isolation:isolate!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
+.studio-account-drawer button,.studio-account-drawer a,.studio-account-nav{position:relative;z-index:1;pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+.studio-account-nav a{display:flex!important;position:relative!important;z-index:2!important;min-height:54px!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
