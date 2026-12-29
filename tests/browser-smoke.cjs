@@ -109,6 +109,7 @@ function sessionFor(user) {
     await seedSession(USER_A);
     await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
     await waitPortalHeading("Chỉnh sửa thông tin");
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Nhập tên hiển thị"]')?.value === "Account A", { timeout: 10000 }).catch(() => {});
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account A") failures.push("Account A profile did not load correctly");
     await page.screenshot({ path: "test-results/portal-profile-account-a.png", fullPage: true });
     const themeA = await page.locator("main.sol-portal").evaluate(el => ({
@@ -144,6 +145,7 @@ function sessionFor(user) {
     });
     await page.goto("http://127.0.0.1:3000/portal/?tab=profile", { waitUntil: "domcontentloaded" });
     await waitPortalHeading("Chỉnh sửa thông tin");
+    await page.waitForFunction(() => document.querySelector('input[placeholder="Nhập tên hiển thị"]')?.value === "Account B", { timeout: 10000 }).catch(() => {});
     if ((await page.locator('input[placeholder="Nhập tên hiển thị"]').inputValue()) !== "Account B") failures.push("Account switch retained the previous account profile");
     await page.screenshot({ path: "test-results/portal-profile-account-b.png", fullPage: true });
     const themeB = await page.locator("main.sol-portal").evaluate(el => ({
