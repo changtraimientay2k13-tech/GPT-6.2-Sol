@@ -11,6 +11,14 @@ type WalletTransaction = { id: string; amountVnd: number; type: string; descript
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
 const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(n);
 
+// In the bundled iOS WebView, OAuth must return to the deployed app origin,
+// not capacitor://localhost. On the normal website this falls back to its own origin.
+function getAppAuthUrl(path: string): string {
+  const configuredOrigin = process.env.NEXT_PUBLIC_APP_URL;
+  const origin = configuredOrigin || window.location.origin;
+  return new URL(path, origin).toString();
+}
+
 export default function MemberPortal() {
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
@@ -304,7 +312,7 @@ export default function MemberPortal() {
     setBusy(true);setNotice("");
     try{
       if(auth==="register"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/")}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:getAppAuthUrl("/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"))}});
         if(error)throw error;
         if(data.session)setNotice("Đăng ký thành công. Tài khoản đã đăng nhập.");
         else setNotice("Đã tạo tài khoản. Anh kiểm tra email để xác nhận rồi quay lại đăng nhập nhé.");
@@ -323,7 +331,7 @@ export default function MemberPortal() {
     try{
       const {data,error}=await supabase.auth.signInWithOAuth({
         provider:"google",
-        options:{redirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"),queryParams:{access_type:"offline",prompt:"select_account"}}
+        options:{redirectTo:getAppAuthUrl("/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/")),queryParams:{access_type:"offline",prompt:"select_account"}}
       });
       if(error)throw error;
       if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
@@ -338,7 +346,7 @@ export default function MemberPortal() {
     const resetEmail=(session?.user.email||email).trim();
     if(!resetEmail){setNotice("Không xác định được email nhận liên kết đặt lại mật khẩu.");return;}
     setBusy(true);
-    const {error}=await supabase.auth.resetPasswordForEmail(resetEmail,{redirectTo:window.location.origin+"/portal/?tab=password"});
+    const {error}=await supabase.auth.resetPasswordForEmail(resetEmail,{redirectTo:getAppAuthUrl("/portal/?tab=password")});
     setNotice(error?error.message:"Đã gửi email đặt lại mật khẩu nếu địa chỉ tồn tại trong hệ thống.");
     setBusy(false);
   };
