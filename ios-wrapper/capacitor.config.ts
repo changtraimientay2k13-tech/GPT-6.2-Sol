@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   bundledWebRuntime: false,
   server: {
     allowNavigation: [
-      'gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app',
+      'gpt-6-2-sol-yo3a-git-fix-ios-auth-webview-step1-gpt-62-sol.vercel.app',
       '*.supabase.co',
       'accounts.google.com',
     ],
