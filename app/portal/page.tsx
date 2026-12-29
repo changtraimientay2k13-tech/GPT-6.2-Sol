@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { CSSProperties } from "react";
 import { Wallet, KeyRound, Coins, History, Headset, LogOut, Sparkles, ShieldCheck, Menu, X, Clapperboard, Settings, UserRound, Camera, Save, Bell, LockKeyhole, Send, TriangleAlert, Mail, Phone, MessageCircle, ChevronRight, Code2 } from "lucide-react";
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
@@ -22,6 +23,7 @@ function getAppAuthUrl(path: string): string {
 export default function MemberPortal() {
   const [tab,setTab]=useState("studio");
   const [drawerOpen,setDrawerOpen]=useState(false);
+  const [portalReady,setPortalReady]=useState(false);
   const [showAuthForm,setShowAuthForm]=useState(true);
   const [auth,setAuth]=useState<"login"|"register">("login");
   const [session,setSession]=useState<Session|null>(null);
@@ -71,6 +73,7 @@ export default function MemberPortal() {
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
 
+  useEffect(()=>{setPortalReady(true);},[]);
   useEffect(()=>{
     const savedLanguage=localStorage.getItem("sol-language");
     if(savedLanguage==="vi"||savedLanguage==="en"){setLanguage(savedLanguage);document.documentElement.lang=savedLanguage;}
@@ -580,27 +583,13 @@ export default function MemberPortal() {
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
     
 
-      /* Account drawer hit-testing: keep it in the page's top-level stacking
-         context. An isolated .sol-layout can trap the drawer under sibling
-         layers in iOS WebView even when its local z-index is enormous. */
-      .sol-layout{position:static!important;isolation:auto!important}
-      .sol-backdrop{
-        position:fixed!important;inset:0!important;z-index:999998!important;
-        display:block!important;pointer-events:auto!important;
-        touch-action:manipulation!important;
-      }
-      .sol-side{
-        position:fixed!important;z-index:999999!important;
-        pointer-events:none!important;overscroll-behavior:contain;
-        -webkit-overflow-scrolling:touch;
-      }
-      .sol-side:not(.open),.sol-side:not(.open) *{pointer-events:none!important}
+      /* Portal drawer is mounted at document.body to escape nested stacking contexts. */
+      .sol-backdrop{position:fixed!important;inset:0!important;z-index:2147483645!important;display:block!important;pointer-events:auto!important;touch-action:manipulation!important}
+      .sol-side{position:fixed!important;z-index:2147483646!important;pointer-events:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+      .sol-side:not(.open){pointer-events:none!important}
       .sol-side.open{pointer-events:auto!important}
-      .sol-side.open button,.sol-side.open a,.sol-side.open .sol-account-nav,
-      .sol-side.open .sol-account-link,.sol-side.open .sol-nav{
-        position:relative;z-index:2;pointer-events:auto!important;
-        touch-action:manipulation!important;-webkit-tap-highlight-color:transparent;
-      }\n    `}</style>
+      .sol-side button,.sol-side a{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+    `}</style>
     <div className="sol-wrap">
       {logged&&<>
       <header className={"sol-head "+(tab==="wallet"?"sol-wallet-head":"")}>
@@ -623,7 +612,7 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}>
+      </div></section>:      <div className="sol-layout">{portalReady&&createPortal(<>{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")} style={{"--text":"#e8fbff","--line":"rgba(31,211,224,.32)"} as CSSProperties}>
         {tab==="wallet"?<>
           <div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
           {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}
@@ -639,7 +628,7 @@ export default function MemberPortal() {
             {[[UserRound,"Chỉnh sửa thông tin","profile"],[LockKeyhole,"Đổi mật khẩu","password"],[Coins,"Nạp tiền","wallet"],[History,"Lịch sử giao dịch","history"],[Code2,"Tích hợp API","api"],[Settings,"Cài đặt","settings"],[Headset,"Liên hệ admin","support"],[TriangleAlert,"Báo lỗi","report"]].map(([I,label,id]:any)=><button type="button" key={id} className={"sol-account-link "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);setTab(id);}}><I size={19}/><span>{label}</span><ChevronRight size={19}/></button>)}
           </nav>
         </>}
-      </aside>
+      </aside></>,document.body)}
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="developer"&&<div style={{...panel,background:"#0D1F33",color:"#e8f6f7",border:"1px solid #164257"}}>
         <div><h3 style={{margin:"0 0 5px",color:"#14F1E5"}}><Code2 size={20} style={{verticalAlign:"middle",marginRight:8}}/>Chế độ nhà phát triển</h3><p style={{margin:0,color:"#a8c2ca",fontSize:13}}>Khu vực quản trị được bảo vệ bằng mật khẩu riêng.</p></div>
