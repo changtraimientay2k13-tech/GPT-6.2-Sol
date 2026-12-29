@@ -612,7 +612,7 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{portalReady&&createPortal(<>{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")} style={{"--text":"#e8fbff","--line":"rgba(31,211,224,.32)"} as CSSProperties}>
+      </div></section>:      <div className="sol-layout">{portalReady&&createPortal(<div className="sol-drawer-root" style={{position:"fixed",inset:0,zIndex:2147483000,pointerEvents:"none",isolation:"isolate"}}>{drawerOpen&&<button type="button" className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)} style={{position:"absolute",inset:0,zIndex:1,pointerEvents:"auto",touchAction:"manipulation"}}/>}<aside className={"sol-side "+(drawerOpen?"open":"")} style={{"--text":"#e8fbff","--line":"rgba(31,211,224,.32)","--card":"linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)","--soft":"rgba(20,218,226,.14)",background:"linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)",color:"#e8fbff",zIndex:2,pointerEvents:drawerOpen?"auto":"none",touchAction:"pan-y"} as CSSProperties}>
         {tab==="wallet"?<>
           <div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
           {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}
@@ -628,7 +628,7 @@ export default function MemberPortal() {
             {[[UserRound,"Chỉnh sửa thông tin","profile"],[LockKeyhole,"Đổi mật khẩu","password"],[Coins,"Nạp tiền","wallet"],[History,"Lịch sử giao dịch","history"],[Code2,"Tích hợp API","api"],[Settings,"Cài đặt","settings"],[Headset,"Liên hệ admin","support"],[TriangleAlert,"Báo lỗi","report"]].map(([I,label,id]:any)=><button type="button" key={id} className={"sol-account-link "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);setTab(id);}}><I size={19}/><span>{label}</span><ChevronRight size={19}/></button>)}
           </nav>
         </>}
-      </aside></>,document.body)}
+      </aside></div>,document.body)}
       <section style={{minWidth:0}}>{tab!=="wallet"&&<div className="sol-row" style={{marginBottom:18}}><div><h1 style={{fontSize:25,margin:"0 0 5px"}}>{nav.find(n=>n[0]===tab)?.[1]}</h1><p className="sol-muted" style={{margin:0,fontSize:13}}>{session?.user.email}</p></div></div>}
       {tab==="developer"&&<div style={{...panel,background:"#0D1F33",color:"#e8f6f7",border:"1px solid #164257"}}>
         <div><h3 style={{margin:"0 0 5px",color:"#14F1E5"}}><Code2 size={20} style={{verticalAlign:"middle",marginRight:8}}/>Chế độ nhà phát triển</h3><p style={{margin:0,color:"#a8c2ca",fontSize:13}}>Khu vực quản trị được bảo vệ bằng mật khẩu riêng.</p></div>
