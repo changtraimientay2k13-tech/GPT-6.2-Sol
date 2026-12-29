@@ -48,7 +48,7 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-          NEXT_PUBLIC_APP_URL: https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app
+          NEXT_PUBLIC_APP_URL: https://gpt-6-2-sol-yo3a-git-fix-ios-auth-webview-step1-gpt-62-sol.vercel.app
         run: |
           set -e
 
@@ -71,7 +71,7 @@ jobs:
           trap restore_api EXIT
 
           CAPACITOR_BUILD=1 \
-          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app \
+          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-fix-ios-auth-webview-step1-gpt-62-sol.vercel.app \
           npm run build
 
           restore_api
