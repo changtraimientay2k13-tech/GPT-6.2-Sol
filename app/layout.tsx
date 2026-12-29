@@ -11,15 +11,15 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   interactiveWidget: "resizes-visual",
-  themeColor: "#212121",
+  themeColor: "#06151d",
 };
 
 export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="vi">
-      <body>{children}</body>
+    <html lang="vi" style={{ backgroundColor: "#06151d" }}>
+      <body style={{ minHeight: "100dvh", margin: 0, backgroundColor: "#06151d" }}>{children}</body>
     </html>
   );
 }
