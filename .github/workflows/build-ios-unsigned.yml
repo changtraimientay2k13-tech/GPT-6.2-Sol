@@ -18,7 +18,7 @@ on:
 
 concurrency:
   group: build-ios-unsigned-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -76,7 +76,10 @@ jobs:
           trap - EXIT
 
           test -f out/index.html
+          test -f out/portal/index.html
+          test -f out/auth/callback/index.html
           test -f out/video-studio.html || test -f out/video-studio/index.html
+          echo "Verified static routes: GPT Chat, Portal login, Auth callback, Video Studio"
 
       - name: Setup iOS wrapper dependencies
         working-directory: ios-wrapper
