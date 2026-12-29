@@ -1508,19 +1508,7 @@ button {
   color:#14F1E5!important;
 }
 
-/* Cyan/navy reference styling shared by every account area. */
-.studio-page{--sbg:#04151e;--spanel:#082532;--stext:#e8fbff;--smuted:#83bac4;--sline:rgba(25,220,230,.34);background:radial-gradient(ellipse at 50% -10%,rgba(10,112,130,.25),transparent 48%),linear-gradient(155deg,#04151e 0%,#08232d 54%,#03131c 100%)!important;color:#e8fbff}
-.studio-header{border-bottom:1px solid rgba(20,241,229,.2);padding-bottom:14px}
-.studio-menu-button{width:60px;height:60px;border:1.5px solid #19e8e8;border-radius:19px;background:linear-gradient(145deg,#0b2b3a,#071b27);color:#26edf0;box-shadow:0 0 18px rgba(20,241,229,.28)}
-.studio-page-title{color:#65e8ed;font-size:clamp(20px,4vw,30px);font-weight:750;letter-spacing:-.5px}
-.studio-account-drawer{background:linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)!important;border-right:1px solid #168c9a!important;color:#e8fbff!important}
-.studio-drawer-top{border-bottom-color:rgba(20,241,229,.22)!important}.studio-drawer-top strong{color:#55e8ed}
-.studio-profile{border-bottom-color:rgba(20,241,229,.22)!important}.studio-profile-avatar{background:linear-gradient(145deg,#087f91,#07516a)!important}
-.studio-token-balance{border-color:#168c9a!important;background:#07313d!important;color:#75f5f2!important}
-.studio-account-nav a{border-bottom-color:rgba(20,241,229,.16)!important;color:#dff8fb!important}.studio-account-nav a>svg:first-child{color:#42e5ec!important}.studio-account-nav a>svg:last-child{color:#7abfc8!important}.studio-account-nav a:hover,.studio-account-nav a:active{background:rgba(20,218,226,.1)!important}
-
-
-
+/* Removed stale cyan/navy reference override; Giao diện 1 palette above remains authoritative. */
 
 /* FINAL ACCOUNT-SWITCH NORMALIZATION — fixed Giao diện 1 palette.
    Color-only rules; keep the approved layout and every existing control intact. */
