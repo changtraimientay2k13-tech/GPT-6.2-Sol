@@ -8,6 +8,7 @@ on:
       - main
       - feature/video-ai-studio
       - feature/member-portal-wallet
+      - fix/ios-auth-webview-step1
     paths:
       - "app/**"
       - "ios-wrapper/**"
