@@ -580,29 +580,27 @@ export default function MemberPortal() {
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
     
 
-      /* Drawer interaction: a closed drawer must never intercept taps.
-         The backdrop exists only while open and always sits below the drawer. */
-      .sol-layout{position:relative;isolation:isolate}
+      /* Account drawer hit-testing: keep it in the page's top-level stacking
+         context. An isolated .sol-layout can trap the drawer under sibling
+         layers in iOS WebView even when its local z-index is enormous. */
+      .sol-layout{position:static!important;isolation:auto!important}
       .sol-backdrop{
-        position:fixed!important;inset:0!important;z-index:2147483000!important;
-        pointer-events:auto!important;touch-action:manipulation!important;
+        position:fixed!important;inset:0!important;z-index:999998!important;
+        display:block!important;pointer-events:auto!important;
+        touch-action:manipulation!important;
       }
       .sol-side{
-        z-index:2147483001!important;pointer-events:none!important;
-        isolation:isolate;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+        position:fixed!important;z-index:999999!important;
+        pointer-events:none!important;overscroll-behavior:contain;
+        -webkit-overflow-scrolling:touch;
       }
-      /* Disable the entire closed drawer subtree: child controls must not
-         re-enable hit testing while the drawer is translated off-screen. */
-      .sol-side:not(.open),.sol-side:not(.open) *{
-        pointer-events:none!important;
-      }
+      .sol-side:not(.open),.sol-side:not(.open) *{pointer-events:none!important}
       .sol-side.open{pointer-events:auto!important}
       .sol-side.open button,.sol-side.open a,.sol-side.open .sol-account-nav,
       .sol-side.open .sol-account-link,.sol-side.open .sol-nav{
-        position:relative;z-index:1;pointer-events:auto!important;
+        position:relative;z-index:2;pointer-events:auto!important;
         touch-action:manipulation!important;-webkit-tap-highlight-color:transparent;
-      }
-\n    `}</style>
+      }\n    `}</style>
     <div className="sol-wrap">
       {logged&&<>
       <header className={"sol-head "+(tab==="wallet"?"sol-wallet-head":"")}>
