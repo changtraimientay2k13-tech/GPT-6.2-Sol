@@ -571,7 +571,12 @@ export default function MemberPortal() {
       .sol-portal table th,.sol-portal table td{border-color:rgba(20,218,226,.2)!important;color:#dff8fb}
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
     
-    `}</style>
+
+      /* iOS account menu: keep the drawer above its backdrop and make every row tappable. */
+      .sol-backdrop{z-index:2147483000!important;pointer-events:auto!important;touch-action:manipulation!important}
+      .sol-side{z-index:2147483001!important;pointer-events:auto!important;isolation:isolate;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+      .sol-side button,.sol-side a,.sol-account-nav,.sol-account-link,.sol-nav{position:relative;z-index:1;pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+\n    `}</style>
     <div className="sol-wrap">
       {logged&&<>
       <header className={"sol-head "+(tab==="wallet"?"sol-wallet-head":"")}>
