@@ -591,8 +591,14 @@ export default function MemberPortal() {
         z-index:2147483001!important;pointer-events:none!important;
         isolation:isolate;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
       }
+      /* Disable the entire closed drawer subtree: child controls must not
+         re-enable hit testing while the drawer is translated off-screen. */
+      .sol-side:not(.open),.sol-side:not(.open) *{
+        pointer-events:none!important;
+      }
       .sol-side.open{pointer-events:auto!important}
-      .sol-side button,.sol-side a,.sol-account-nav,.sol-account-link,.sol-nav{
+      .sol-side.open button,.sol-side.open a,.sol-side.open .sol-account-nav,
+      .sol-side.open .sol-account-link,.sol-side.open .sol-nav{
         position:relative;z-index:1;pointer-events:auto!important;
         touch-action:manipulation!important;-webkit-tap-highlight-color:transparent;
       }
