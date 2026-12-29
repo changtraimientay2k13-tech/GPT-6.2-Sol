@@ -1,4 +1,6 @@
 "use client";
+
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -659,7 +661,7 @@ export default function Home() {
             <div className="guest-divider"/>
             <section className="guest-login-card">
               <div className="guest-login-heading"><div className="guest-user-icon"><UserRound size={29}/></div><div><strong>Đăng nhập để sử dụng</strong><span>Trải nghiệm đầy đủ tính năng Video AI Studio</span></div></div>
-              <a href="/portal/?next=%2Fvideo-studio%2F" className="guest-login-button" style={{ textDecoration: "none" }}><LogIn size={18}/> Đăng nhập <ChevronRight size={18}/></a>
+              <Link href="/portal/?next=%2Fvideo-studio%2F" className="guest-login-button" style={{ textDecoration: "none" }} onClick={() => setTopMenuOpen(false)}><LogIn size={18}/> Đăng nhập <ChevronRight size={18}/></Link>
             </section>
             <div className="guest-drawer-footer"><strong><Sparkles size={17}/> GPT-6.2 Sol</strong><span>Sáng tạo không giới hạn <span className="guest-heart">♥</span></span></div>
           </aside>
