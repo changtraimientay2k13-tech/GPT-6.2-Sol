@@ -3,16 +3,28 @@
 import { useEffect, useState } from "react";
 import { getSupabaseBrowserClient } from "../../../lib/supabase/client";
 
+function getSafeNextPath(search: string): string {
+  const params = new URLSearchParams(search);
+  const requestedNext = params.get("next") || "/portal/";
+  return requestedNext.startsWith("/") && !requestedNext.startsWith("//")
+    ? requestedNext
+    : "/portal/";
+}
+
 export default function AuthCallback() {
   const [message, setMessage] = useState("Đang xác thực tài khoản…");
+  const [fallbackHref, setFallbackHref] = useState("/portal/");
 
   useEffect(() => {
     let active = true;
 
     async function finish() {
+      const safeNext = getSafeNextPath(window.location.search);
+      if (active) setFallbackHref(safeNext);
+
       const supabase = getSupabaseBrowserClient();
       if (!supabase) {
-        setMessage("Thiếu cấu hình Supabase. Vui lòng thử lại sau.");
+        if (active) setMessage("Thiếu cấu hình Supabase. Vui lòng thử lại sau.");
         return;
       }
 
@@ -29,8 +41,7 @@ export default function AuthCallback() {
         return;
       }
 
-      // Support both Supabase PKCE callbacks (?code=...) and implicit callbacks
-      // (#access_token=...&refresh_token=...). Return only to a safe same-origin path.
+      // Support both Supabase PKCE callbacks (?code=...) and implicit callbacks.
       const code = params.get("code");
       if (code) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
@@ -50,7 +61,11 @@ export default function AuthCallback() {
         }
       }
 
-      // Wait briefly for Supabase URL detection/session persistence on mobile browsers.
+      // Remove one-time OAuth material from the visible URL after processing it.
+      if (window.location.search || window.location.hash) {
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+
       for (let attempt = 0; attempt < 20; attempt += 1) {
         const { data, error } = await supabase.auth.getSession();
         if (error) {
@@ -58,8 +73,6 @@ export default function AuthCallback() {
           return;
         }
         if (data.session) {
-          const requestedNext = params.get("next") || "/portal/";
-          const safeNext = requestedNext.startsWith("/") && !requestedNext.startsWith("//") ? requestedNext : "/portal/";
           if (active) window.location.replace(safeNext);
           return;
         }
@@ -78,12 +91,11 @@ export default function AuthCallback() {
   }, []);
 
   return (
-    <main style={{ minHeight: "100dvh", display: "grid", placeItems: "center", background: "#071510", color: "#eafff6", padding: 24, fontFamily: "Arial,sans-serif" }}>
-      <div style={{ textAlign: "center", maxWidth: 420 }}>
-        <div style={{ width: 42, height: 42, border: "3px solid #1c493b", borderTopColor: "#25d6a0", borderRadius: "50%", margin: "0 auto 18px", animation: "spin 1s linear infinite" }} />
+    <main className="auth-callback-shell">
+      <div className="auth-callback-card">
+        <div className="auth-callback-spinner" aria-hidden="true" />
         <p>{message}</p>
-        <style>{"@keyframes spin{to{transform:rotate(360deg)}}"}</style>
-        <a href="/portal/" style={{ color: "#5be0b4" }}>Quay lại đăng nhập</a>
+        <a href={fallbackHref}>Quay lại đăng nhập</a>
       </div>
     </main>
   );
