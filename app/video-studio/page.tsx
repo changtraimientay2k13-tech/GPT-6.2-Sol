@@ -3,7 +3,7 @@ import {useEffect,useState} from "react";
 import {createPortal} from "react-dom";
 import {getSupabaseBrowserClient} from "../../lib/supabase/client";
 import {observeSolTranslations} from "../../lib/i18n";
-import {retryTokenCost,VIDEO_PRICE_VND,videoTokenCost} from "../../lib/video-pricing";
+import {retryTokenCost,VIDEO_PRICE_VND,videoTokenCost,videoTokenCostForDuration} from "../../lib/video-pricing";
 import {ArrowLeft,Menu,Clapperboard,ImagePlus,Loader2,Download,Sparkles,Video,X,UserRound,LockKeyhole,Coins,History,Code2,Settings,Headset,TriangleAlert,ChevronRight} from "lucide-react";
 type Model={id:string;priceVnd:number|null;tokenCost:number|null};
 const CARTOON_STYLE_IMAGE = "/cartoon-style.svg";
@@ -14,7 +14,7 @@ export default function VideoStudio(){
  const [models,setModels]=useState<Model[]>([]),[model,setModel]=useState(""),[prompt,setPrompt]=useState(""),[seconds,setSeconds]=useState("5"),[ratio,setRatio]=useState("16:9"),[image,setImage]=useState<File|null>(null),[jobs,setJobs]=useState<Job[]>([]),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true),[error,setError]=useState(""),[accessToken,setAccessToken]=useState(""),[embedded,setEmbedded]=useState(false);
  const [selectedStyle,setSelectedStyle]=useState("Tự nhiên"),[mode,setMode]=useState<"text"|"image">("text");
  const [accountOpen,setAccountOpen]=useState(false),[accountName,setAccountName]=useState(""),[accountEmail,setAccountEmail]=useState(""),[accountAvatar,setAccountAvatar]=useState(""),[tokenBalance,setTokenBalance]=useState<number|null>(null);
- const selected=models.find(x=>x.id===model),price=selected?.priceVnd??null,tokenCost=selected?.tokenCost??null,size=ratio==="9:16"?"720x1280":ratio==="1:1"?"1024x1024":"1280x720";
+ const selected=models.find(x=>x.id===model),price=selected?.priceVnd??null,tokenCost=price===null?(selected?.tokenCost??null):videoTokenCostForDuration(price,Number(seconds)),size=ratio==="9:16"?"720x1280":ratio==="1:1"?"1024x1024":"1280x720";
  useEffect(()=>{setEmbedded(new URLSearchParams(window.location.search).get("embed")==="1");},[]);
  useEffect(()=>observeSolTranslations(),[]);
  useEffect(()=>{

@@ -1,7 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
-import { priceForVideoModel, videoTokenCost } from "../../../../lib/video-pricing";
+import { priceForVideoModel, videoTokenCostForDuration } from "../../../../lib/video-pricing";
 import {
   buildOpenRouterVideoConfig,
   fetchOpenRouterVideoModelMeta,
@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const requestKey = req.headers.get("x-request-id") || "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) return NextResponse.json({ status: "invalid_request", code: "missing_request_id", provider_error: null, error: "Thiếu mã yêu cầu duy nhất. Vui lòng tải lại trang." }, { status: 400 });
 
-  const tokenCost = videoTokenCost(salePriceVnd);
+  const tokenCost = videoTokenCostForDuration(salePriceVnd, seconds);
   const costVnd = tokenCost * 250;
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: reserve, error: reserveError } = await admin.rpc("reserve_video_tokens", { p_user_id: user.id, p_request_key: requestKey, p_model: model, p_prompt: prompt, p_cost_vnd: costVnd, p_token_cost: tokenCost });

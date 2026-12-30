@@ -75,6 +75,18 @@ export function videoTokenCost(vnd: number): number {
   return Math.ceil(Math.max(MIN_VIDEO_PRICE_VND, vnd) / 250);
 }
 
+export const VIDEO_BASE_DURATION_SECONDS = 10;
+
+export function videoDurationMultiplier(seconds: number): number {
+  if (seconds <= VIDEO_BASE_DURATION_SECONDS) return 1;
+  if (seconds <= 15) return 1.5;
+  return 2;
+}
+
+export function videoTokenCostForDuration(basePriceVnd: number, seconds: number): number {
+  return videoTokenCost(Math.round(basePriceVnd * videoDurationMultiplier(seconds)));
+}
+
 export function retryTokenCost(n: number): number | null {
   return [0, 5, 7, 9][n - 1] ?? null;
 }
