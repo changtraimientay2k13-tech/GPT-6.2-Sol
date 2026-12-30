@@ -946,15 +946,15 @@ button {
 .studio-drawer-top strong{font-size:16px}
 .studio-drawer-top button{border:0;background:transparent;color:#cbd5e1;padding:8px;cursor:pointer;touch-action:manipulation}
 .studio-profile{display:flex;align-items:center;gap:13px;padding:8px 2px 20px;border-bottom:1px solid #245443}
-.studio-profile-avatar{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:linear-gradient(145deg,#087e68,#104c3d);color:#b9f5ec}
+.studio-profile-avatar{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;overflow:hidden;flex:none;background:linear-gradient(145deg,#1BF2F2,#22C3D6);color:#041820}
 .studio-profile-avatar img{width:100%;height:100%;object-fit:cover}
 .studio-profile-info{min-width:0;display:flex;flex-direction:column;gap:5px}
 .studio-profile-info>strong{font-size:14px;overflow-wrap:anywhere}
 .studio-profile-info>span{font-size:11px;color:#9ab9ad;overflow-wrap:anywhere}
-.studio-token-balance{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-top:4px;padding:6px 9px;border:1px solid #167e78;border-radius:22px;background:#0c302f;color:#8ef0e5;font-size:11px;font-weight:700}
+.studio-token-balance{display:inline-flex;align-items:center;gap:6px;width:max-content;max-width:100%;margin-top:4px;padding:6px 9px;border:1px solid #14F1E5;border-radius:22px;background:#091827;color:#14F1E5;font-size:11px;font-weight:700}
 .studio-account-nav{margin-top:14px}
-.studio-account-nav a{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 10px;border-bottom:1px solid #1d443f;color:#e8f5ef;text-decoration:none;font-size:13px;cursor:pointer;touch-action:manipulation;pointer-events:auto}
-.studio-account-nav a>svg:first-child{color:#4de0d0;flex:none}
+.studio-account-nav a{position:relative;z-index:2;display:flex;align-items:center;gap:12px;min-height:54px;padding:0 10px;border-bottom:1px solid rgba(20,241,229,.2);color:#F2FBFF;text-decoration:none;font-size:13px;cursor:pointer;touch-action:manipulation;pointer-events:auto}
+.studio-account-nav a>svg:first-child{color:#14F1E5;flex:none}
 .studio-account-nav a span{flex:1}
 .studio-account-nav a>svg:last-child{color:#8fb9b4}
 .studio-account-nav a:active,.studio-account-nav a:hover{background:#ffffff0b}
@@ -1629,8 +1629,8 @@ button {
 
 
 /* iOS Video AI account drawer: visible menu rows must remain above the dimmer layer. */
-.studio-drawer-backdrop{z-index:2147483000!important;pointer-events:auto!important;touch-action:manipulation!important}
-.studio-account-drawer{z-index:2147483001!important;pointer-events:auto!important;isolation:isolate!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
+.studio-drawer-backdrop{z-index:2147483645!important;pointer-events:auto!important;touch-action:manipulation!important}
+.studio-account-drawer{z-index:2147483646!important;pointer-events:auto!important;isolation:isolate!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important;background:linear-gradient(165deg,#0D1F33 0%,#091827 72%,#06151d 100%)!important;color:#F2FBFF!important}
 .studio-account-drawer button,.studio-account-drawer a,.studio-account-nav{position:relative;z-index:1;pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
 .studio-account-nav a{display:flex!important;position:relative!important;z-index:2!important;min-height:54px!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
 
