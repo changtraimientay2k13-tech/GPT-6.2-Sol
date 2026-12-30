@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
-import { priceForVideoModel, videoTokenCostForDuration } from "../../../../lib/video-pricing";
+import { isPixazoVideoModel, priceForVideoModel, videoTokenCostForDuration } from "../../../../lib/video-pricing";
+import { createPixazoVideo, getPixazoApiKey, PIXAZO_PROVIDER_ID, PIXAZO_VIDEO_SECONDS } from "../../../../lib/pixazo-video";
 import { getOpenRouterApiKey } from "../../../../lib/openrouter-video";
 import { getByokAdapter } from "../../../../lib/byok/providers";
-import { getActiveByokKey } from "../../../../lib/byok/server";
+import { resolveActiveByokKey } from "../../../../lib/byok/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -31,19 +32,160 @@ export async function POST(req: NextRequest) {
   const image = f.get("image");
   const mode = String(f.get("mode") || "text");
   const salePriceVnd = priceForVideoModel(model);
+  const isPixazo = isPixazoVideoModel(model);
 
   if (!model || !prompt) return NextResponse.json({ status: "invalid_request", code: "missing_model_or_prompt", provider_error: null, error: "Vui lòng chọn model và nhập mô tả." }, { status: 400 });
-  if (salePriceVnd === null) return NextResponse.json({ status: "invalid_request", code: "model_not_priced", provider_error: null, error: "Model này chưa có trong bảng giá 18 model đã chốt. Đã chặn tạo video để tránh trừ sai Token." }, { status: 409 });
+  if (salePriceVnd === null && !isPixazo) return NextResponse.json({ status: "invalid_request", code: "model_not_priced", provider_error: null, error: "Model này chưa có trong bảng giá 18 model đã chốt. Đã chặn tạo video để tránh trừ sai Token." }, { status: 409 });
+  if (isPixazo && (mode !== "text" || image instanceof File)) return NextResponse.json({ status: "invalid_request", code: "pixazo_text_only", provider_error: null, error: "LTX Video 2.5 (Pixazo - 5s Free) chỉ hỗ trợ Text-to-Video, không nhận ảnh tham chiếu." }, { status: 400 });
   if (!Number.isInteger(seconds) || seconds < 1 || seconds > 60) return NextResponse.json({ status: "invalid_request", code: "invalid_duration", provider_error: null, error: "Thời lượng không hợp lệ." }, { status: 400 });
   if (!["text", "image"].includes(mode) || (mode === "image" && !(image instanceof File))) return NextResponse.json({ status: "invalid_request", code: "missing_reference_image", provider_error: null, error: "Chế độ Image-to-Video cần ảnh tham chiếu hợp lệ." }, { status: 400 });
-  if (image instanceof File && (!image.type.startsWith("image/") || image.size > 10 * 1024 * 1024)) return NextResponse.json({ status: "invalid_request", code: "invalid_reference_image", provider_error: null, error: "Ảnh phải đúng định dạng hình ảnh và tối đa 10 MB." }, { status: 400 });
+  const allowedImageTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  if (image instanceof File && (!allowedImageTypes.has(image.type) || image.size > 4 * 1024 * 1024)) return NextResponse.json({ status: "invalid_request", code: "invalid_reference_image", provider_error: null, error: "Ảnh phải là JPG, PNG, WEBP hoặc GIF và tối đa 4 MB." }, { status: 400 });
 
   const requestKey = req.headers.get("x-request-id") || "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) return NextResponse.json({ status: "invalid_request", code: "missing_request_id", provider_error: null, error: "Thiếu mã yêu cầu duy nhất. Vui lòng tải lại trang." }, { status: 400 });
 
+  // Pixazo free model: always use the server PIXAZO_API_KEY and never charge
+  // internal Token or fall back to OpenRouter.
+  if (isPixazo) {
+    const pixazoKey = getPixazoApiKey();
+    if (!pixazoKey) {
+      return NextResponse.json(
+        { status: "error", code: "missing_pixazo_api_key", provider_error: null, error: "Máy chủ chưa cấu hình PIXAZO_API_KEY. Model LTX Video 2.5 (Pixazo - 5s Free) tạm thời không dùng được." },
+        { status: 503 },
+      );
+    }
+    const { data: existing, error: existingError } = await admin
+      .from("video_jobs")
+      .select("id,user_id,provider_job_id,status")
+      .eq("request_key", requestKey)
+      .maybeSingle();
+    if (existingError) {
+      return NextResponse.json({ status: "error", code: "job_lookup_failed", provider_error: null, error: "Không kiểm tra được mã yêu cầu video." }, { status: 503 });
+    }
+    if (existing) {
+      if (existing.user_id !== user.id) return NextResponse.json({ status: "conflict", code: "request_key_conflict", provider_error: null, error: "Mã yêu cầu đã được sử dụng." }, { status: 409 });
+      if (existing.provider_job_id) {
+        return NextResponse.json(
+          { status: existing.status || "pending", code: "ok", provider_error: null, id: existing.provider_job_id, recordId: existing.id, duplicate: true, tokenCost: 0, costVnd: 0, billing: "free", provider: PIXAZO_PROVIDER_ID },
+          { status: 202 },
+        );
+      }
+      return NextResponse.json({ status: "conflict", code: "request_in_progress", provider_error: null, error: "Yêu cầu này đang được gửi. Không gửi lại để tránh tạo trùng." }, { status: 409 });
+    }
+    const { data: inserted, error: insertError } = await admin
+      .from("video_jobs")
+      .insert({
+        user_id: user.id,
+        request_key: requestKey,
+        model,
+        prompt,
+        status: "submitting",
+        cost_vnd: 0,
+        token_cost: 0,
+        seconds: PIXAZO_VIDEO_SECONDS,
+        size,
+        mode: "text",
+        byok_provider: PIXAZO_PROVIDER_ID,
+      })
+      .select("id")
+      .single();
+    if (insertError || !inserted?.id) {
+      const duplicate = insertError?.code === "23505";
+      return NextResponse.json(
+        { status: duplicate ? "conflict" : "error", code: duplicate ? "request_key_conflict" : "job_create_failed", provider_error: null, error: duplicate ? "Mã yêu cầu đã được sử dụng." : "Không tạo được bản ghi video. Chưa gửi yêu cầu tạo video." },
+        { status: duplicate ? 409 : 503 },
+      );
+    }
+    const pixazoRecordId = String(inserted.id);
+    try {
+      const result = await createPixazoVideo({ apiKey: pixazoKey, prompt });
+      if (!result.ok) {
+        const failure = result.failure;
+        await admin
+          .from("video_jobs")
+          .update({ status: "failed", error_message: `Pixazo: ${failure.code}`, updated_at: new Date().toISOString() })
+          .eq("id", pixazoRecordId)
+          .eq("user_id", user.id);
+        return NextResponse.json(
+          { status: "failed", code: failure.code, provider_error: failure.provider_error, error: failure.error, recordId: pixazoRecordId, billing: "free", provider: PIXAZO_PROVIDER_ID, model },
+          { status: failure.httpStatus },
+        );
+      }
+      const providerId = result.requestId;
+      if (!providerId) {
+        await admin
+          .from("video_jobs")
+          .update({ status: "submission_unknown", error_message: "Pixazo response did not contain a request_id", updated_at: new Date().toISOString() })
+          .eq("id", pixazoRecordId)
+          .eq("user_id", user.id);
+        return NextResponse.json(
+          { status: "submission_unknown", code: "missing_provider_job_id", provider_error: null, error: "Pixazo không trả mã tác vụ. Vui lòng không gửi lại yêu cầu.", recordId: pixazoRecordId },
+          { status: 202 },
+        );
+      }
+      const finish = await admin.rpc("finish_video_submission", { p_request_key: requestKey, p_provider_job_id: providerId, p_status: result.status });
+      if (finish.error) {
+        await admin
+          .from("video_jobs")
+          .update({ provider_job_id: providerId, status: result.status, updated_at: new Date().toISOString() })
+          .eq("id", pixazoRecordId)
+          .eq("user_id", user.id);
+      }
+      return NextResponse.json(
+        {
+          status: result.status,
+          code: "ok",
+          provider_error: null,
+          id: providerId,
+          polling_url: result.pollingUrl,
+          recordId: pixazoRecordId,
+          retryNumber: 0,
+          tokenCost: 0,
+          costVnd: 0,
+          billing: "free",
+          provider: PIXAZO_PROVIDER_ID,
+          duration: PIXAZO_VIDEO_SECONDS,
+          model,
+        },
+        { status: 202 },
+      );
+    } catch (error) {
+      const timeout = error instanceof Error && error.name === "TimeoutError";
+      await admin
+        .from("video_jobs")
+        .update({
+          status: "submission_unknown",
+          error_message: timeout ? "Pixazo request timed out; provider acceptance is unknown" : "Pixazo connection failed; provider acceptance is unknown",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", pixazoRecordId)
+        .eq("user_id", user.id);
+      return NextResponse.json(
+        {
+          status: "submission_unknown",
+          code: timeout ? "provider_timeout" : "provider_connection_failed",
+          provider_error: null,
+          error: timeout ? "Pixazo hết thời gian chờ và chưa xác định đã nhận tác vụ hay chưa. Vui lòng không gửi lại yêu cầu." : "Mất kết nối khi gửi yêu cầu đến Pixazo. Vui lòng không gửi lại ngay.",
+        },
+        { status: 504 },
+      );
+    }
+  }
+
+  if (salePriceVnd === null) return NextResponse.json({ status: "invalid_request", code: "model_not_priced", provider_error: null, error: "Model này chưa có trong bảng giá 18 model đã chốt. Đã chặn tạo video để tránh trừ sai Token." }, { status: 409 });
+
   // BYOK: use the user's active provider key and skip internal Token charges.
-  let byok = await getActiveByokKey(admin, user.id);
-  if (byok && !getByokAdapter(byok.provider)) byok = null;
+  // If a key exists but cannot be read/decrypted, stop instead of silently
+  // charging Token with the system key.
+  const byokResult = await resolveActiveByokKey(admin, user.id);
+  if (byokResult.status === "error") {
+    return NextResponse.json({ status: "error", code: byokResult.code, provider_error: null, error: byokResult.message }, { status: 503 });
+  }
+  const byok = byokResult.status === "ok" ? byokResult.key : null;
+  if (byok && !getByokAdapter(byok.provider)) {
+    return NextResponse.json({ status: "error", code: "unsupported_provider", provider_error: null, error: "Provider của key riêng chưa được hỗ trợ." }, { status: 400 });
+  }
   const adapter = getByokAdapter(byok ? byok.provider : "openrouter");
   const apiKey = byok ? byok.apiKey : getOpenRouterApiKey();
   if (!adapter) return NextResponse.json({ status: "error", code: "unsupported_provider", provider_error: null, error: "Provider của key riêng chưa được hỗ trợ." }, { status: 400 });

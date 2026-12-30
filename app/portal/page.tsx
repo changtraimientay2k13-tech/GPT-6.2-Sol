@@ -6,6 +6,8 @@ import { Wallet, KeyRound, Coins, History, Headset, LogOut, Sparkles, ShieldChec
 import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import { observeSolTranslations } from "../../lib/i18n";
+import { apiUrl, WEB_APP_ORIGIN } from "../../lib/api-base";
+import { isNativeApp, openExternalUrl } from "../../lib/native";
 
 type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
@@ -238,16 +240,16 @@ export default function MemberPortal() {
     if(!deviceKey){deviceKey=crypto.randomUUID().replace(/-/g,"");localStorage.setItem("sol-device-key",deviceKey);}
     const ua=navigator.userAgent;
     const deviceName=/iPhone/.test(ua)?"iPhone":/iPad/.test(ua)?"iPad":/Android/.test(ua)?"Thiết bị Android":/Macintosh/.test(ua)?"Mac":/Windows/.test(ua)?"Windows PC":"Thiết bị web";
-    void fetch("/api/member/device",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({deviceKey,deviceName,userAgent:ua,platform:navigator.platform})});
+    void fetch(apiUrl("/api/member/device"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({deviceKey,deviceName,userAgent:ua,platform:navigator.platform})});
   },[session?.access_token]);
   const loadDeveloperDevices=async()=>{
     if(!session?.access_token)return;setDeveloperLoading(true);setNotice("");
-    try{const response=await fetch("/api/admin/devices",{headers:{Authorization:`Bearer ${session.access_token}`,"x-admin-password":developerPassword}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được thiết bị.");setDeveloperUnlocked(true);setDeveloperDevices(data.devices||[]);setDeveloperSelected(null);setDeveloperHistory(null);}
+    try{const response=await fetch(apiUrl("/api/admin/devices"),{headers:{Authorization:`Bearer ${session.access_token}`,"x-admin-password":developerPassword}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được thiết bị.");setDeveloperUnlocked(true);setDeveloperDevices(data.devices||[]);setDeveloperSelected(null);setDeveloperHistory(null);}
     catch(e){setNotice(e instanceof Error?e.message:"Không tải được thiết bị.");}finally{setDeveloperLoading(false);}
   };
   const openDeveloperDevice=async(device:any)=>{
     if(!session?.access_token)return;setDeveloperSelected(device);setDeveloperHistory(null);setDeveloperLoading(true);setNotice("");
-    try{const response=await fetch("/api/admin/devices?userId="+encodeURIComponent(device.user_id),{headers:{Authorization:`Bearer ${session.access_token}`,"x-admin-password":developerPassword}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được lịch sử.");setDeveloperHistory(data);}
+    try{const response=await fetch(apiUrl("/api/admin/devices?userId="+encodeURIComponent(device.user_id)),{headers:{Authorization:`Bearer ${session.access_token}`,"x-admin-password":developerPassword}});const data=await response.json();if(!response.ok)throw new Error(data.error||"Không tải được lịch sử.");setDeveloperHistory(data);}
     catch(e){setNotice(e instanceof Error?e.message:"Không tải được lịch sử.");}finally{setDeveloperLoading(false);}
   };
   const persistPreference=async(keyName:string,value:unknown)=>{
@@ -332,7 +334,7 @@ export default function MemberPortal() {
     if(requestSubject.trim().length<3||requestMessage.trim().length<10){setNotice("Vui lòng nhập tiêu đề và mô tả ít nhất 10 ký tự.");return;}
     setRequestBusy(true);setNotice("");
     try{
-      const response=await fetch("/api/member/requests",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({category,subject:requestSubject,message:requestMessage})});
+      const response=await fetch(apiUrl("/api/member/requests"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({category,subject:requestSubject,message:requestMessage})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Không gửi được yêu cầu.");
       setRequestSubject("");setRequestMessage("");
@@ -348,7 +350,7 @@ export default function MemberPortal() {
     setBusy(true);setNotice("");
     try{
       if(auth==="register"){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/")}});
+        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:(isNativeApp()?WEB_APP_ORIGIN:window.location.origin)+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/")}});
         if(error)throw error;
         if(data.session)setNotice("Đăng ký thành công. Tài khoản đã đăng nhập.");
         else setNotice("Đã tạo tài khoản. Anh kiểm tra email để xác nhận rồi quay lại đăng nhập nhé.");
@@ -361,13 +363,14 @@ export default function MemberPortal() {
     finally{setBusy(false);}
   };
   const googleLogin=async()=>{
+    if(isNativeApp()){setNotice("Đăng nhập Google chỉ dùng được trên trình duyệt web ("+WEB_APP_ORIGIN+"). Trong ứng dụng, anh hãy đăng nhập bằng email và mật khẩu.");return;}
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel.");return;}
     setBusy(true);
     setNotice("");
     try{
       const {data,error}=await supabase.auth.signInWithOAuth({
         provider:"google",
-        options:{redirectTo:window.location.origin+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"),queryParams:{access_type:"offline",prompt:"select_account"}}
+        options:{redirectTo:(isNativeApp()?WEB_APP_ORIGIN:window.location.origin)+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"),queryParams:{access_type:"offline",prompt:"select_account"}}
       });
       if(error)throw error;
       if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
@@ -382,7 +385,7 @@ export default function MemberPortal() {
     const resetEmail=(session?.user.email||email).trim();
     if(!resetEmail){setNotice("Không xác định được email nhận liên kết đặt lại mật khẩu.");return;}
     setBusy(true);
-    const {error}=await supabase.auth.resetPasswordForEmail(resetEmail,{redirectTo:window.location.origin+"/portal/?tab=password"});
+    const {error}=await supabase.auth.resetPasswordForEmail(resetEmail,{redirectTo:(isNativeApp()?WEB_APP_ORIGIN:window.location.origin)+"/portal/?tab=password"});
     setNotice(error?error.message:"Đã gửi email đặt lại mật khẩu nếu địa chỉ tồn tại trong hệ thống.");
     setBusy(false);
   };
@@ -392,7 +395,7 @@ export default function MemberPortal() {
     const requestedToken=session.access_token;
     setWalletLoading(true);
     try{
-      const response=await fetch("/api/wallet/summary",{headers:{Authorization:"Bearer "+requestedToken},cache:"no-store"});
+      const response=await fetch(apiUrl("/api/wallet/summary"),{headers:{Authorization:"Bearer "+requestedToken},cache:"no-store"});
       const result=await response.json();
       if(activeUserIdRef.current!==requestedUserId)return;
       if(!response.ok)throw new Error(result.error||"Không tải được số dư ví.");
@@ -406,7 +409,7 @@ export default function MemberPortal() {
     if(!session?.access_token||!depositOrder?.orderId)return;
     setCheckingDeposit(true);
     try{
-      const response=await fetch(`/api/wallet/deposit-orders/status?orderId=${encodeURIComponent(depositOrder.orderId)}`,{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
+      const response=await fetch(apiUrl(`/api/wallet/deposit-orders/status?orderId=${encodeURIComponent(depositOrder.orderId)}`),{headers:{Authorization:`Bearer ${session.access_token}`},cache:"no-store"});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Không kiểm tra được đơn nạp.");
       setDepositOrder({...depositOrder,status:result.status});
@@ -427,7 +430,7 @@ export default function MemberPortal() {
     if(!session?.access_token){setNotice("Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");return;}
     setCreatingOrder(true);setNotice("");
     try{
-      const response=await fetch("/api/wallet/deposit-orders",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({amountVnd:depositAmount})});
+      const response=await fetch(apiUrl("/api/wallet/deposit-orders"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({amountVnd:depositAmount})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||"Không tạo được mã nạp tiền.");
       setDepositOrder({...result,status:"pending"});
@@ -439,7 +442,7 @@ export default function MemberPortal() {
     if(!session?.access_token)return;
     setByokFeedback(null);
     try{
-      const response=await fetch("/api/member/api-keys",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+      const response=await fetch(apiUrl("/api/member/api-keys"),{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||result.message||"Không tải được danh sách key riêng.");
       setByokProviders(Array.isArray(result.providers)?result.providers:[]);
@@ -456,11 +459,11 @@ export default function MemberPortal() {
     try{
       let response:Response;
       if(action==="save"){
-        response=await fetch("/api/member/api-keys",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim(),baseUrl:draft.baseUrl.trim()||null,isActive:true})});
+        response=await fetch(apiUrl("/api/member/api-keys"),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim(),baseUrl:draft.baseUrl.trim()||null,isActive:true})});
       }else if(action==="delete"){
-        response=await fetch("/api/member/api-keys?provider="+encodeURIComponent(provider),{method:"DELETE",headers:{Authorization:"Bearer "+session.access_token}});
+        response=await fetch(apiUrl("/api/member/api-keys?provider="+encodeURIComponent(provider)),{method:"DELETE",headers:{Authorization:"Bearer "+session.access_token}});
       }else{
-        response=await fetch("/api/member/api-keys/test",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim()||undefined,baseUrl:draft.baseUrl.trim()||undefined})});
+        response=await fetch(apiUrl("/api/member/api-keys/test"),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim()||undefined,baseUrl:draft.baseUrl.trim()||undefined})});
       }
       const result=await response.json();
       if(action==="test"){
@@ -739,7 +742,7 @@ export default function MemberPortal() {
 <h4>6. Hành vi bị nghiêm cấm</h4><ul><li>Lừa đảo, đe dọa, quấy rối, xâm hại người khác hoặc thực hiện hành vi trái pháp luật.</li><li>Tạo/phát tán nội dung xâm hại trẻ em hoặc tình dục không có sự đồng thuận.</li><li>Phát tán mã độc, tấn công hệ thống, can thiệp thanh toán, khai thác lỗi hoặc làm gián đoạn dịch vụ.</li></ul>
 <h4>7. Gián đoạn và tạm ngừng</h4><p>Dịch vụ có thể gián đoạn để bảo trì hoặc do sự cố nhà cung cấp. Tài khoản có thể bị giới hạn khi có dấu hiệu gian lận, vi phạm điều khoản, rủi ro an toàn hoặc yêu cầu hợp pháp.</p>
 <h4>8. Bên thứ ba và cập nhật</h4><p>Mô hình AI, xác thực, lưu trữ hoặc thanh toán có thể do bên thứ ba cung cấp và chịu điều khoản riêng. Điều khoản có thể được cập nhật khi dịch vụ hoặc pháp luật thay đổi.</p>
-<h4>9. Liên hệ</h4><p>Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>; Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" style={{color:"#14b8a6"}}>84368296478</a>; điện thoại 0368 296 478.</p>
+<h4>9. Liên hệ</h4><p>Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>; Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" onClick={e=>{if(isNativeApp()){e.preventDefault();openExternalUrl("https://zalo.me/84368296478");}}} style={{color:"#14b8a6"}}>84368296478</a>; điện thoại 0368 296 478.</p>
 </>:policyOpen==="privacy"?<>
 <p><b>Ngày cập nhật: 28/12/2026</b></p>
 <p>Chính sách này giải thích cách GPT-6.2 Sol thu thập, sử dụng, lưu trữ, bảo vệ và chia sẻ dữ liệu cá nhân khi anh/chị sử dụng website, GPT Chat và Video AI Studio.</p>
@@ -750,7 +753,7 @@ export default function MemberPortal() {
 <h4>5. Lưu trữ và bảo vệ</h4><p>Chúng tôi áp dụng các biện pháp phù hợp như kiểm soát truy cập và xác thực tài khoản. Dữ liệu được giữ trong thời gian cần thiết để cung cấp dịch vụ, duy trì hồ sơ giao dịch, xử lý hỗ trợ, bảo vệ hệ thống hoặc đáp ứng nghĩa vụ pháp luật. Không có phương thức lưu trữ nào bảo đảm an toàn tuyệt đối.</p>
 <h4>6. Quyền của người dùng</h4><ul><li>Yêu cầu xem, cập nhật hoặc sửa thông tin hồ sơ.</li><li>Gửi yêu cầu liên quan đến truy cập, hạn chế hoặc xóa dữ liệu cá nhân theo quy định pháp luật.</li><li>Một số hồ sơ giao dịch có thể cần được giữ lại để giải quyết tranh chấp hoặc tuân thủ pháp luật.</li><li>Có thể ngừng sử dụng dịch vụ; việc đóng tài khoản không tự động xóa dữ liệu bắt buộc lưu giữ.</li></ul>
 <h4>7. Cookie và bộ nhớ thiết bị</h4><p>Ứng dụng có thể dùng bộ nhớ trình duyệt để duy trì phiên đăng nhập, ghi nhớ ngôn ngữ, giao diện và cài đặt. Xóa dữ liệu trình duyệt có thể khiến anh/chị phải đăng nhập hoặc thiết lập lại lựa chọn.</p>
-<h4>8. Cập nhật và liên hệ</h4><p>Chính sách có thể được cập nhật và phiên bản mới sẽ được đăng tại mục này. Yêu cầu về dữ liệu cá nhân: Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>; Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" style={{color:"#14b8a6"}}>84368296478</a>; điện thoại 0368 296 478.</p>
+<h4>8. Cập nhật và liên hệ</h4><p>Chính sách có thể được cập nhật và phiên bản mới sẽ được đăng tại mục này. Yêu cầu về dữ liệu cá nhân: Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>; Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" onClick={e=>{if(isNativeApp()){e.preventDefault();openExternalUrl("https://zalo.me/84368296478");}}} style={{color:"#14b8a6"}}>84368296478</a>; điện thoại 0368 296 478.</p>
 <p className="sol-muted" style={{fontSize:12}}>Bản dự thảo cần được rà soát để khớp chính xác cấu hình lưu trữ, thời hạn lưu dữ liệu và nhà cung cấp thực tế trước khi công bố.</p>
 </>:<>
 <p><b>Ngày cập nhật: 28/12/2026</b></p>
@@ -759,7 +762,7 @@ export default function MemberPortal() {
 <h4>2. Trường hợp được tiếp nhận xem xét</h4><ul><li>Ngân hàng đã trừ tiền nhưng đơn nạp không được ghi nhận sau khi xác minh.</li><li>Giao dịch bị trừ tiền hai lần hoặc thu cao hơn số tiền của đơn.</li><li>Lỗi kỹ thuật khiến dịch vụ đã thanh toán không được cung cấp và không thể khắc phục hợp lý.</li><li>Token bị trừ sai do lỗi hệ thống hoặc kết quả giao dịch khác với thông tin xác nhận.</li><li>Các trường hợp khác mà pháp luật hoặc thỏa thuận yêu cầu hoàn trả.</li></ul>
 <h4>3. Giao dịch cần đối soát</h4><p>Nếu chuyển sai số tiền, sai/thiếu nội dung chuyển khoản hoặc đơn đã hết hạn, hệ thống không tự động cộng Token. Anh/chị gửi mã đơn và chứng từ để quản trị viên kiểm tra với ngân hàng/SePay. Kết quả phụ thuộc khả năng xác minh, tình trạng tiền đã nhận và quy định pháp luật.</p>
 <h4>4. Trường hợp thường không đủ điều kiện</h4><ul><li>Token đã được cộng đúng và đã sử dụng dịch vụ theo yêu cầu, trừ trường hợp lỗi hoặc pháp luật quy định khác.</li><li>Đổi ý sau khi dịch vụ số đã được cung cấp đúng mô tả, không có lỗi thuộc trách nhiệm nhà cung cấp, trong phạm vi pháp luật cho phép.</li><li>Không cung cấp thông tin cần thiết để xác minh sau khi được yêu cầu hợp lý.</li><li>Tài khoản bị hạn chế do gian lận không tự động tạo quyền hoàn tiền; yêu cầu vẫn được đánh giá theo giao dịch thực tế và pháp luật.</li></ul>
-<h4>5. Cách gửi yêu cầu</h4><p>Liên hệ Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>, Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" style={{color:"#14b8a6"}}>84368296478</a> hoặc điện thoại 0368 296 478. Cung cấp:</p><ul><li>Email hoặc mã tài khoản (không gửi mật khẩu/OTP).</li><li>Mã đơn, số tiền, thời điểm và nội dung chuyển khoản.</li><li>Mã tham chiếu ngân hàng hoặc chứng từ đã che thông tin nhạy cảm không cần thiết.</li><li>Mô tả lỗi, số Token bị ảnh hưởng và yêu cầu mong muốn.</li></ul>
+<h4>5. Cách gửi yêu cầu</h4><p>Liên hệ Email <a href="mailto:Phucdevios@gmail.com" style={{color:"#14b8a6"}}>Phucdevios@gmail.com</a>, Zalo <a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" onClick={e=>{if(isNativeApp()){e.preventDefault();openExternalUrl("https://zalo.me/84368296478");}}} style={{color:"#14b8a6"}}>84368296478</a> hoặc điện thoại 0368 296 478. Cung cấp:</p><ul><li>Email hoặc mã tài khoản (không gửi mật khẩu/OTP).</li><li>Mã đơn, số tiền, thời điểm và nội dung chuyển khoản.</li><li>Mã tham chiếu ngân hàng hoặc chứng từ đã che thông tin nhạy cảm không cần thiết.</li><li>Mô tả lỗi, số Token bị ảnh hưởng và yêu cầu mong muốn.</li></ul>
 <h4>6. Tiếp nhận và kết quả</h4><p>Quản trị viên kiểm tra dữ liệu đơn hàng, nhật ký hệ thống và thông tin đối soát; có thể yêu cầu bổ sung tài liệu. Khi chấp thuận, phương thức và thời gian hoàn/điều chỉnh sẽ được thông báo theo khả năng của ngân hàng, đơn vị thanh toán và quy định áp dụng. Nếu không chấp thuận, anh/chị có thể yêu cầu giải thích và bổ sung chứng cứ.</p>
 <h4>7. Hoàn tiền và Token</h4><p>Token là đơn vị sử dụng dịch vụ, không phải tiền gửi ngân hàng. Hoàn tiền nạp, khôi phục Token và điều chỉnh số dư là các cách xử lý khác nhau; phương án áp dụng phụ thuộc tình trạng giao dịch, mức độ sử dụng và quy định pháp luật.</p>
 <h4>8. Cập nhật</h4><p>Chính sách có thể được cập nhật khi quy trình thanh toán hoặc pháp luật thay đổi. Mọi quyền bắt buộc của người tiêu dùng theo pháp luật vẫn được bảo lưu.</p>
@@ -778,7 +781,7 @@ export default function MemberPortal() {
       </section>}
       {tab==="tokens"&&<section style={panel}><h3 style={{marginTop:0}}>Mua Token</h3><p className="sol-muted">Chọn gói nạp. 1 Token = 250đ; thanh toán và đối soát được thực hiện trong Ví & Nạp tiền.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:12,marginTop:18}}>{[50000,100000,200000,500000,1000000].map(amount=><button key={amount} type="button" className="sol-action" style={{display:"grid",gap:7,padding:16,textAlign:"left",border:"1px solid #176b68",background:"#0D1F33",color:"#e8f6f7"}} onClick={()=>{setDepositAmount(amount);setDepositOrder(null);selectTab("wallet");}}><strong style={{fontSize:17,color:"#14F1E5"}}>{money(amount)}</strong><span>{(amount/250).toLocaleString("vi-VN")} Token</span><small>Chọn gói này →</small></button>)}</div><button type="button" className="sol-wallet-cta" style={{marginTop:18}} onClick={()=>selectTab("wallet")}>Tiếp tục đến Ví & Nạp tiền</button></section>}
       {tab==="history"&&<div style={panel}><div className="sol-row"><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><button className="sol-action" onClick={loadWalletSummary} disabled={walletLoading}>{walletLoading?"Đang tải…":"Làm mới"}</button></div>{walletTransactions.length===0?<p className="sol-muted">Chưa có giao dịch nào.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",borderBottom:"1px solid var(--line)"}}><th style={{padding:"10px 6px"}}>Thời gian</th><th style={{padding:"10px 6px"}}>Nội dung</th><th style={{padding:"10px 6px",textAlign:"right"}}>Số tiền</th></tr></thead><tbody>{walletTransactions.map(tx=><tr key={tx.id} style={{borderBottom:"1px solid var(--line)"}}><td style={{padding:"11px 6px",whiteSpace:"nowrap"}}>{new Date(tx.createdAt).toLocaleString("vi-VN")}</td><td style={{padding:"11px 6px"}}>{tx.description|| (tx.type==="deposit"?"Nạp tiền":"Giao dịch")}</td><td style={{padding:"11px 6px",textAlign:"right",whiteSpace:"nowrap",fontWeight:700,color:tx.type==="deposit"?"#10a37f":"var(--text)"}}>{tx.type==="deposit"?"+":"−"}{money(Math.abs(tx.amountVnd))}</td></tr>)}</tbody></table></div>}</div>}
-      {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ admin</h3><p className="sol-muted">Anh có thể liên hệ quản trị viên qua một trong ba kênh dưới đây.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,margin:"18px 0 24px"}}><a href="mailto:Phucdevios@gmail.com" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Mail size={23}/><span><b style={{display:"block"}}>Gmail</b><small className="sol-muted">Phucdevios@gmail.com</small></span></a><a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><MessageCircle size={23}/><span><b style={{display:"block"}}>Zalo</b><small className="sol-muted">zalo.me/84368296478</small></span></a><a href="tel:+84368296478" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Phone size={23}/><span><b style={{display:"block"}}>Điện thoại</b><small className="sol-muted">0368 296 478</small></span></a></div><div style={{borderTop:"1px solid var(--line)",paddingTop:18}}><h4 style={{margin:"0 0 8px"}}>Hoặc gửi yêu cầu hỗ trợ</h4><p className="sol-muted">Nội dung sẽ được lưu trong hệ thống để quản trị viên tiếp nhận.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Anh cần hỗ trợ về…"/><label>Nội dung</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Mô tả yêu cầu cần admin hỗ trợ…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("support")}>{requestBusy?"Đang gửi…":"Gửi yêu cầu hỗ trợ"}</button></div></div></div>}
+      {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ admin</h3><p className="sol-muted">Anh có thể liên hệ quản trị viên qua một trong ba kênh dưới đây.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,margin:"18px 0 24px"}}><a href="mailto:Phucdevios@gmail.com" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Mail size={23}/><span><b style={{display:"block"}}>Gmail</b><small className="sol-muted">Phucdevios@gmail.com</small></span></a><a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" onClick={e=>{if(isNativeApp()){e.preventDefault();openExternalUrl("https://zalo.me/84368296478");}}} className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><MessageCircle size={23}/><span><b style={{display:"block"}}>Zalo</b><small className="sol-muted">zalo.me/84368296478</small></span></a><a href="tel:+84368296478" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Phone size={23}/><span><b style={{display:"block"}}>Điện thoại</b><small className="sol-muted">0368 296 478</small></span></a></div><div style={{borderTop:"1px solid var(--line)",paddingTop:18}}><h4 style={{margin:"0 0 8px"}}>Hoặc gửi yêu cầu hỗ trợ</h4><p className="sol-muted">Nội dung sẽ được lưu trong hệ thống để quản trị viên tiếp nhận.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Anh cần hỗ trợ về…"/><label>Nội dung</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Mô tả yêu cầu cần admin hỗ trợ…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("support")}>{requestBusy?"Đang gửi…":"Gửi yêu cầu hỗ trợ"}</button></div></div></div>}
       {notice&&<p className="sol-muted" style={{fontSize:12,marginTop:14}}>{notice}</p>}
       <p className="sol-muted" style={{fontSize:11,marginTop:20}}>© GPT-6.2 Sol · Quản lý tài khoản và dịch vụ AI.</p>
       </section></div>}

@@ -14,6 +14,8 @@ on:
       - "package.json"
       - "package-lock.json"
       - "next.config.ts"
+      - "lib/**"
+      - "middleware.ts"
       - ".github/workflows/build-ios-unsigned.yml"
 
 concurrency:
@@ -59,17 +61,25 @@ jobs:
           rm -rf /tmp/gpt62sol-api
           mv app/api /tmp/gpt62sol-api
 
+          # Middleware (CORS for the iOS bundle) is not supported by static export.
+          if [ -f middleware.ts ]; then
+            mv middleware.ts /tmp/gpt62sol-middleware.ts
+          fi
+
           restore_api() {
             if [ -d /tmp/gpt62sol-api ]; then
               mkdir -p app
               mv /tmp/gpt62sol-api app/api
+            fi
+            if [ -f /tmp/gpt62sol-middleware.ts ]; then
+              mv /tmp/gpt62sol-middleware.ts middleware.ts
             fi
           }
 
           trap restore_api EXIT
 
           CAPACITOR_BUILD=1 \
-          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a-git-feature-member-portal-wallet-gpt-62-sol.vercel.app \
+          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a.vercel.app \
           npm run build
 
           restore_api
@@ -99,6 +109,10 @@ jobs:
             npx cap add ios
           fi
           npx cap sync ios
+
+          PLIST="ios/App/App/Info.plist"
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Ứng dụng cần quyền truy cập ảnh để chọn ảnh tham chiếu cho video." "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription Ứng dụng cần quyền truy cập ảnh để chọn ảnh tham chiếu cho video." "$PLIST"
 
       - name: Set GPT-6.2 Sol App Icon
         working-directory: ios-wrapper

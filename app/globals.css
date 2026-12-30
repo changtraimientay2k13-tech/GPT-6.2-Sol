@@ -1653,3 +1653,10 @@ button {
   text-align:center;
 }
 .account-check-screen p{margin:0;font-size:15px}
+
+/* iOS: keep form controls at 16px so WKWebView does not auto-zoom on focus. */
+@supports (-webkit-touch-callout: none) {
+  input, textarea, select {
+    font-size: 16px !important;
+  }
+}

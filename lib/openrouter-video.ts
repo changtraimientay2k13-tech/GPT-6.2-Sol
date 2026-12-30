@@ -181,17 +181,27 @@ export function buildOpenRouterVideoConfig(
   modelId: string,
   requestedSize: string,
   meta: OpenRouterVideoModelMeta | null,
+  requestedSeconds?: number | string | null,
 ): OpenRouterVideoConfig {
   const envDuration = Number(process.env.OPENROUTER_VIDEO_DURATION || 0);
   const envResolution = (process.env.OPENROUTER_VIDEO_RESOLUTION || "").trim();
   const envAudio = (process.env.OPENROUTER_VIDEO_AUDIO || "").trim().toLowerCase() === "true";
 
+  // The price is charged by the selected duration, so send that duration to the
+  // provider. If the model supports only fixed durations, pick the closest one
+  // that is not shorter than requested (never underpay the provider).
+  const parsedRequested = Math.round(Number(requestedSeconds));
+  const requested = Number.isFinite(parsedRequested) && parsedRequested > 0 ? Math.min(parsedRequested, 60) : 0;
   const supportedDurations = (meta?.supported_durations || []).filter((value) => Number.isInteger(value) && value > 0);
-  let duration = 4;
-  if (envDuration > 0 && (supportedDurations.length === 0 || supportedDurations.includes(envDuration))) {
-    duration = envDuration;
-  } else if (supportedDurations.length > 0) {
-    duration = Math.min(...supportedDurations);
+  const target = requested || (envDuration > 0 ? envDuration : 4);
+  let duration = target;
+  if (supportedDurations.length > 0) {
+    if (supportedDurations.includes(target)) {
+      duration = target;
+    } else {
+      const higher = supportedDurations.filter((value) => value > target).sort((a, b) => a - b)[0];
+      duration = higher ?? Math.max(...supportedDurations);
+    }
   }
 
   const supportedResolutions = meta?.supported_resolutions || [];

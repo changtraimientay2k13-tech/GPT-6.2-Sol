@@ -52,6 +52,33 @@ export const VIDEO_PROFIT_VND: Record<string, number> = Object.fromEntries(
 );
 
 export const VIDEO_MODEL_IDS = Object.keys(VIDEO_PRICE_VND);
+
+// Pixazo free package model. Charged at 0 Token and fixed at 5 seconds.
+export const PIXAZO_VIDEO_MODEL_ID = "ltx-video-2.5-pixazo";
+export const PIXAZO_VIDEO_MODEL_LABEL = "LTX Video 2.5 (Pixazo - 5s Free)";
+export const PIXAZO_VIDEO_SECONDS = 5;
+export const PIXAZO_PROVIDER_ID = "pixazo";
+
+export function isPixazoVideoModel(model: string): boolean {
+  return String(model || "").trim().toLowerCase() === PIXAZO_VIDEO_MODEL_ID;
+}
+
+export function isPixazoProvider(provider: string | null | undefined): boolean {
+  return String(provider || "").trim().toLowerCase() === PIXAZO_PROVIDER_ID;
+}
+
+export function freePixazoVideoModel() {
+  return {
+    id: PIXAZO_VIDEO_MODEL_ID,
+    label: PIXAZO_VIDEO_MODEL_LABEL,
+    provider: PIXAZO_PROVIDER_ID,
+    priceVnd: 0,
+    tokenCost: 0,
+    fixedSeconds: PIXAZO_VIDEO_SECONDS,
+    textOnly: true,
+    billing: "free",
+  };
+}
 export const normalizeVideoModel = (v: string) =>
   v.toLowerCase()
     .replace(/([a-z])([0-9])/g, "$1 $2")

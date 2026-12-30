@@ -4,10 +4,11 @@ import { getAuthenticatedUser } from "../../../../../lib/supabase/verify-user";
 import { getOpenRouterApiKey } from "../../../../../lib/openrouter-video";
 import { getByokAdapter } from "../../../../../lib/byok/providers";
 import { getUserKeyById } from "../../../../../lib/byok/server";
+import { getPixazoApiKey, getPixazoVideoStatus, isPixazoProvider, PIXAZO_PROVIDER_ID } from "../../../../../lib/pixazo-video";
 
 export const runtime = "nodejs";
 
-const TERMINAL_STATUSES = new Set(["completed", "failed", "cancelled", "expired"]);
+const TERMINAL_STATUSES = new Set(["completed", "succeeded", "success", "failed", "cancelled", "expired"]);
 
 export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const user = await getAuthenticatedUser(req);
@@ -33,6 +34,62 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
     }
   }
   if (!job) return NextResponse.json({ status: "not_found", code: "job_not_found", provider_error: null, error: "Không tìm thấy tác vụ video của tài khoản này." }, { status: 404 });
+
+  if (isPixazoProvider(job.byok_provider)) {
+    const pixazoKey = getPixazoApiKey();
+    if (!pixazoKey) {
+      return NextResponse.json(
+        { status: "error", code: "missing_pixazo_api_key", provider_error: null, error: "Máy chủ chưa cấu hình PIXAZO_API_KEY. Không thể kiểm tra trạng thái video Pixazo." },
+        { status: 503 },
+      );
+    }
+    try {
+      const result = await getPixazoVideoStatus({ apiKey: pixazoKey, providerJobId: id });
+      if (!result.ok) {
+        const failure = result.failure;
+        return NextResponse.json(
+          { status: "provider_error", code: failure.code, provider_error: failure.provider_error, error: failure.error, provider_status: null },
+          { status: failure.httpStatus },
+        );
+      }
+      const status = result.status;
+      const providerError = result.error ? { http_status: 200, code: "generation_failed", message: result.error } : null;
+      await admin
+        .from("video_jobs")
+        .update({
+          status,
+          video_url: result.videoUrl,
+          ...(result.error ? { error_message: result.error.slice(0, 500) } : {}),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", job.id)
+        .eq("user_id", user.id);
+      const terminal = status === "completed" || status === "failed";
+      return NextResponse.json({
+        status,
+        code: status === "failed" ? "generation_failed" : "ok",
+        provider_status: result.providerStatus,
+        provider_error: providerError,
+        id,
+        video_url: result.videoUrl,
+        error: result.error,
+        terminal,
+        billing: "free",
+        provider: PIXAZO_PROVIDER_ID,
+      });
+    } catch (error) {
+      const timeout = error instanceof Error && error.name === "TimeoutError";
+      return NextResponse.json(
+        {
+          status: "provider_error",
+          code: timeout ? "provider_timeout" : "provider_connection_failed",
+          provider_error: null,
+          error: timeout ? "Hết thời gian chờ khi kiểm tra trạng thái video Pixazo." : "Không truy vấn được trạng thái video Pixazo.",
+        },
+        { status: 502 },
+      );
+    }
+  }
 
   let apiKey = "";
   let baseUrl: string | null = null;

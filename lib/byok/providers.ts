@@ -69,6 +69,45 @@ function cleanBaseUrl(value: string): string {
   return value.trim().replace(/\/+$/, "");
 }
 
+function isPrivateHostname(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (!host) return true;
+  if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return true;
+  if (host === "metadata.google.internal" || host === "metadata") return true;
+  if (host === "::1" || host === "0:0:0:0:0:0:0:1") return true;
+  if (host.startsWith("fc") || host.startsWith("fd") || host.startsWith("fe80:")) return true; // IPv6 unique local / link-local
+  const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4) {
+    const parts = ipv4.slice(1).map(Number);
+    if (parts.some((part) => part > 255)) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    return false;
+  }
+  // IPv6 literal (contains a colon) other than the blocked cases above: block it.
+  if (host.includes(":")) return true;
+  return host.indexOf(".") === -1; // bare intranet host names
+}
+
+// BYOK custom Base URL is fetched by the server. Require a public HTTPS URL
+// with no embedded credentials to prevent SSRF into internal services.
+export function assertSafeBaseUrl(value: string): string {
+  let parsed: URL;
+  try {
+    parsed = new URL(cleanBaseUrl(value));
+  } catch {
+    throw new Error("Base URL không hợp lệ.");
+  }
+  if (parsed.protocol !== "https:") throw new Error("Base URL phải dùng https://.");
+  if (parsed.username || parsed.password) throw new Error("Base URL không được chứa thông tin đăng nhập.");
+  if (isPrivateHostname(parsed.hostname)) throw new Error("Base URL không được trỏ đến địa chỉ nội bộ.");
+  return parsed.toString().replace(/\/+$/, "");
+}
+
 function providerLabeledFailure(label: string, httpStatus: number, data: unknown, rawText: string): OpenRouterFailure {
   const failure = parseOpenRouterFailure(httpStatus, data, rawText);
   return { ...failure, error: failure.error.replaceAll("OpenRouter", label) };
@@ -92,7 +131,7 @@ const openRouterAdapter: ByokProviderAdapter = {
   defaultBaseUrl: "https://openrouter.ai",
   normalizeBaseUrl(baseUrl) {
     const trimmed = (baseUrl || "").trim();
-    return trimmed ? normalizeUrlToOrigin(trimmed) : getOpenRouterOrigin();
+    return trimmed ? normalizeUrlToOrigin(assertSafeBaseUrl(trimmed)) : getOpenRouterOrigin();
   },
   async createVideo(input) {
     const origin = this.normalizeBaseUrl(input.baseUrl);
@@ -114,7 +153,7 @@ const openRouterAdapter: ByokProviderAdapter = {
       meta = null;
     }
     if (!meta) meta = await fetchOpenRouterVideoModelMeta(model);
-    const videoConfig = buildOpenRouterVideoConfig(model, input.size, meta || null);
+    const videoConfig = buildOpenRouterVideoConfig(model, input.size, meta || null, input.seconds);
     const payload: Record<string, unknown> = {
       model: videoConfig.model,
       prompt: input.prompt,
@@ -229,14 +268,7 @@ const customAdapter: ByokProviderAdapter = {
   normalizeBaseUrl(baseUrl) {
     const cleaned = cleanBaseUrl(baseUrl || "");
     if (!cleaned) throw new Error("Thiếu Base URL cho provider custom.");
-    let parsed: URL;
-    try {
-      parsed = new URL(cleaned);
-    } catch {
-      throw new Error("Base URL không hợp lệ.");
-    }
-    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("Base URL phải bắt đầu bằng http:// hoặc https://.");
-    return cleaned.replace(/\/+$/, "");
+    return assertSafeBaseUrl(cleaned);
   },
   async createVideo(input) {
     const base = this.normalizeBaseUrl(input.baseUrl);

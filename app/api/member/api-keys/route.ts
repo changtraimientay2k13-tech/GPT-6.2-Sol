@@ -69,20 +69,6 @@ export async function PUT(req: NextRequest) {
   const isActive = body.isActive === undefined ? true : Boolean(body.isActive);
   const admin = createClient(config.url, config.service, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  if (adapter.requiresBaseUrl && !rawBaseUrl) {
-    return NextResponse.json({ status: "invalid_request", code: "missing_base_url", error: "Provider này cần Base URL." }, { status: 400 });
-  }
-  let baseUrl: string | null = null;
-  if (rawBaseUrl) {
-    try {
-      baseUrl = adapter.normalizeBaseUrl(rawBaseUrl);
-    } catch (error) {
-      return NextResponse.json({ status: "invalid_request", code: "invalid_base_url", error: error instanceof Error ? error.message : "Base URL không hợp lệ." }, { status: 400 });
-    }
-  } else if (!adapter.requiresBaseUrl) {
-    baseUrl = null;
-  }
-
   const { data: existing, error: readError } = await admin
     .from(USER_API_KEYS_TABLE)
     .select("id,encrypted_key,base_url")
@@ -91,6 +77,22 @@ export async function PUT(req: NextRequest) {
     .maybeSingle();
   if (readError) {
     return NextResponse.json({ status: "error", code: "missing_migration", error: "Chưa áp dụng migration lưu khóa API riêng (user_api_keys)." }, { status: 503 });
+  }
+
+  // A blank Base URL keeps the saved one for providers that require it.
+  const effectiveBaseUrl = rawBaseUrl || (adapter.requiresBaseUrl && existing?.base_url ? String(existing.base_url) : null);
+  if (adapter.requiresBaseUrl && !effectiveBaseUrl) {
+    return NextResponse.json({ status: "invalid_request", code: "missing_base_url", error: "Provider này cần Base URL." }, { status: 400 });
+  }
+  let baseUrl: string | null = null;
+  if (effectiveBaseUrl) {
+    try {
+      baseUrl = adapter.normalizeBaseUrl(effectiveBaseUrl);
+    } catch (error) {
+      return NextResponse.json({ status: "invalid_request", code: "invalid_base_url", error: error instanceof Error ? error.message : "Base URL không hợp lệ." }, { status: 400 });
+    }
+  } else if (!adapter.requiresBaseUrl) {
+    baseUrl = null;
   }
   if (!apiKey && !existing) {
     return NextResponse.json({ status: "invalid_request", code: "missing_api_key", error: "Vui lòng nhập API Key." }, { status: 400 });

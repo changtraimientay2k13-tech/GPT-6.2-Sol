@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
-import { priceForVideoModel, videoTokenCost, VIDEO_MODEL_IDS } from "../../../../lib/video-pricing";
+import { freePixazoVideoModel, priceForVideoModel, videoTokenCost, VIDEO_MODEL_IDS } from "../../../../lib/video-pricing";
 import {
   getOpenRouterApiKey,
   getOpenRouterHeaders,
@@ -39,15 +39,17 @@ export async function GET(request: Request) {
 
     // Keep the agreed price-table order, but put the light test model first.
     const orderedConfiguredIds = ["veo-3.1-lite", ...VIDEO_MODEL_IDS.filter((id) => id !== "veo-3.1-lite")];
-    const models = orderedConfiguredIds.flatMap((configuredId) => {
+    const openRouterModels = orderedConfiguredIds.flatMap((configuredId) => {
       const providerId = OPENROUTER_VIDEO_MODEL_MAP[configuredId.toLowerCase()];
       if (!providerId || !providerIds.has(providerId.toLowerCase())) return [];
       const priceVnd = priceForVideoModel(configuredId);
       if (priceVnd === null) return [];
       return [{ id: configuredId, providerModel: providerId, priceVnd, tokenCost: videoTokenCost(priceVnd) }];
     });
+    // Pixazo free model is always shown first. It uses the server PIXAZO_API_KEY.
+    const models = [freePixazoVideoModel(), ...openRouterModels];
 
-    const availableIds = new Set(models.map((item) => item.id.toLowerCase()));
+    const availableIds = new Set(openRouterModels.map((item) => item.id.toLowerCase()));
     const missingModelIds = VIDEO_MODEL_IDS.filter((id) => !availableIds.has(id.toLowerCase()));
 
     return NextResponse.json({
