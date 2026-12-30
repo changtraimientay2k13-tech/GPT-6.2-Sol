@@ -1,5 +1,5 @@
 name: Build GPT-6.2 Sol Unsigned IPA
-# Re-trigger after GitHub runner capacity failure.
+# Re-trigger after GitHub runner capacity failure; use Intel runner.
 
 on:
   workflow_dispatch:
@@ -21,7 +21,8 @@ concurrency:
 jobs:
   build:
     name: Build unsigned iOS IPA
-    runs-on: macos-latest
+    # Intel pool is much less congested than arm64 during the 2026 macOS runner shortage.
+    runs-on: macos-15-intel
 
     steps:
       - name: Checkout source
