@@ -588,7 +588,9 @@ export default function MemberPortal() {
       .sol-side{position:fixed!important;z-index:2147483646!important;pointer-events:auto!important;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
       .sol-side:not(.open){pointer-events:none!important}
       .sol-side.open{pointer-events:auto!important}
-      .sol-side button,.sol-side a{touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+      .sol-side.open .sol-account-nav,.sol-side.open .sol-account-link,.sol-side.open .sol-nav{position:relative!important;z-index:2!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
+      .sol-side button,.sol-side a{pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
+      .sol-side.open .sol-account-link{min-height:58px!important}
     `}</style>
     <div className="sol-wrap">
       {logged&&<>
@@ -612,7 +614,7 @@ export default function MemberPortal() {
             {notice&&<p style={{fontSize:12,marginBottom:0,overflowWrap:"anywhere",color:"#d8e7ff"}}>{notice}</p>}
           </div>}
         </section>
-      </div></section>:      <div className="sol-layout">{portalReady&&createPortal(<div className="sol-drawer-root" style={{position:"fixed",inset:0,zIndex:2147483000,pointerEvents:"none",isolation:"isolate"}}>{drawerOpen&&<button type="button" className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)} style={{position:"absolute",inset:0,zIndex:1,pointerEvents:"auto",touchAction:"manipulation"}}/>}<aside className={"sol-side "+(drawerOpen?"open":"")} style={{"--text":"#e8fbff","--line":"rgba(31,211,224,.32)","--card":"linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)","--soft":"rgba(20,218,226,.14)",background:"linear-gradient(165deg,#0b2b3a 0%,#071b27 58%,#04131d 100%)",color:"#e8fbff",zIndex:2,pointerEvents:drawerOpen?"auto":"none",touchAction:"pan-y"} as CSSProperties}>
+      </div></section>:      <div className="sol-layout">{portalReady&&createPortal(<div className="sol-drawer-root" style={{position:"fixed",inset:0,zIndex:2147483647,pointerEvents:"none",isolation:"isolate"}}>{drawerOpen&&<button type="button" className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)} style={{position:"fixed",inset:0,zIndex:0,pointerEvents:"auto",touchAction:"manipulation"}}/>}<aside className={"sol-side "+(drawerOpen?"open":"")} style={{"--text":"#F2FBFF","--line":"rgba(20,241,229,.32)","--card":"linear-gradient(165deg,#0D1F33 0%,#091827 58%,#06151d 100%)","--soft":"rgba(20,241,229,.14)",background:"linear-gradient(165deg,#0D1F33 0%,#091827 58%,#06151d 100%)",color:"#F2FBFF",zIndex:1,pointerEvents:drawerOpen?"auto":"none",touchAction:"pan-y"} as CSSProperties}>
         {tab==="wallet"?<>
           <div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
           {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}
