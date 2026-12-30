@@ -2,11 +2,12 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest,NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { retryTokenCost } from "../../../../lib/video-pricing";
+import { getA6ApiBaseUrl, getA6ApiHeaders, getA6ApiKey } from "../../../../lib/a6api";
 export const runtime="nodejs";
 export const maxDuration=300;
 export async function POST(req:NextRequest){
  const user=await getAuthenticatedUser(req);if(!user)return NextResponse.json({error:"Phiên đăng nhập hết hạn."},{status:401});
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,key=process.env.A6API_API_KEY,base=(process.env.A6API_BASE_URL||"https://api.a6api.co/v1").replace(/\/+$/,"").replace(/^https?:\/\/api-a6api\.asia(?=\/|$)/i,"https://api.a6api.co");
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,service=process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY,key=getA6ApiKey(),base=getA6ApiBaseUrl();
  if(!url||!service)return NextResponse.json({error:"Máy chủ chưa cấu hình Supabase."},{status:503});
  if(!key)return NextResponse.json({error:"Máy chủ chưa cấu hình A6API_API_KEY."},{status:503});
  let body:{jobId?:unknown};try{body=await req.json();}catch{return NextResponse.json({error:"Dữ liệu tạo lại không hợp lệ."},{status:400});}
@@ -31,7 +32,7 @@ export async function POST(req:NextRequest){
   form.set("input_reference",new File([blob],"reference-image",{type:blob.type||"image/jpeg"}));
  }
  try{
-  const response=await fetch(base+"/videos",{method:"POST",headers:{Authorization:"Bearer "+key},body:form,cache:"no-store",signal:AbortSignal.timeout(240000)}),data=await response.json().catch(()=>({}));
+  const response=await fetch(base+"/videos",{method:"POST",headers:getA6ApiHeaders(),body:form,cache:"no-store",signal:AbortSignal.timeout(240000)}),data=await response.json().catch(()=>({}));
   if(!response.ok){await admin.rpc("refund_video_reservation",{p_request_key:requestKey,p_reason:"A6API retry HTTP "+response.status});return NextResponse.json({error:data?.error?.message||data?.message||"A6API từ chối lượt tạo lại. Token đã được hoàn."},{status:response.status>=400&&response.status<500?response.status:502});}
   const providerId=String(data.id||data.task_id||"");
   if(!providerId){await admin.from("video_jobs").update({status:"submission_unknown",error_message:"Retry response missing provider task id",updated_at:new Date().toISOString()}).eq("id",recordId).eq("user_id",user.id);return NextResponse.json({error:"A6API không trả mã tác vụ. Token đang được giữ để đối soát; không gửi lại."},{status:202});}

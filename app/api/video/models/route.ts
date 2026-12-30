@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { priceForVideoModel, videoTokenCost, VIDEO_MODEL_IDS } from "../../../../lib/video-pricing";
+import { getA6ApiBaseUrl, getA6ApiHeaders, getA6ApiKey } from "../../../../lib/a6api";
 
 export const runtime = "nodejs";
 
@@ -8,13 +9,13 @@ export async function GET(request: Request) {
   const user = await getAuthenticatedUser(request);
   if (!user) return NextResponse.json({ error: "Vui lòng đăng nhập để sử dụng Video AI Studio." }, { status: 401 });
 
-  const key = process.env.A6API_API_KEY;
-  const base = (process.env.A6API_BASE_URL || "https://api.a6api.co/v1").replace(/\/+$/, "").replace(/^https?:\/\/api-a6api\.asia(?=\/|$)/i, "https://api.a6api.co");
+  const key = getA6ApiKey();
+  const base = getA6ApiBaseUrl();
   if (!key) return NextResponse.json({ error: "Máy chủ chưa cấu hình A6API_API_KEY." }, { status: 503 });
 
   try {
     const response = await fetch(base + "/models", {
-      headers: { Authorization: "Bearer " + key },
+      headers: getA6ApiHeaders(),
       cache: "no-store"
     });
     if (!response.ok) {

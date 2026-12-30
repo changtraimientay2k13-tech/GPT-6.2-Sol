@@ -2,13 +2,14 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { priceForVideoModel, videoTokenCost } from "../../../../lib/video-pricing";
+import { getA6ApiBaseUrl, getA6ApiHeaders, getA6ApiKey } from "../../../../lib/a6api";
 export const runtime = "nodejs";
 export const maxDuration = 300;
 export async function POST(req: NextRequest) {
   const user = await getAuthenticatedUser(req);
   if (!user) return NextResponse.json({ error: "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại." }, { status: 401 });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, service = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const key = process.env.A6API_API_KEY, base = (process.env.A6API_BASE_URL || "https://api.a6api.co/v1").replace(/\/+$/, "").replace(/^https?:\/\/api-a6api\.asia(?=\/|$)/i, "https://api.a6api.co");
+  const key = getA6ApiKey(), base = getA6ApiBaseUrl();
   if (!url || !service) return NextResponse.json({ error: "Máy chủ chưa cấu hình ví Supabase." }, { status: 503 });
   if (!key) return NextResponse.json({ error: "Máy chủ chưa cấu hình A6API_API_KEY." }, { status: 503 });
   const f = await req.formData(), model = String(f.get("model") || ""), prompt = String(f.get("prompt") || "").trim();
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
   const body = new FormData(); body.set("model", model); body.set("prompt", prompt); body.set("seconds", String(seconds)); body.set("size", size);
   if (image instanceof File) body.set("input_reference", image, image.name);
   try {
-    const response = await fetch(base + "/videos", { method: "POST", headers: { Authorization: "Bearer " + key }, body, cache: "no-store", signal: AbortSignal.timeout(240000) });
+    const response = await fetch(base + "/videos", { method: "POST", headers: getA6ApiHeaders(), body, cache: "no-store", signal: AbortSignal.timeout(240000) });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: "A6API HTTP " + response.status });

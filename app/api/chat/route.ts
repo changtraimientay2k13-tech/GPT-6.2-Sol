@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getA6ApiBaseUrl, getA6ApiHeaders, getA6ApiKey } from "../../../lib/a6api";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -31,10 +32,8 @@ function isValidContent(content: unknown): content is string | ContentPart[] {
 }
 
 export async function POST(request: NextRequest) {
-  const apiKey = process.env.A6API_API_KEY;
-  const baseUrl = (
-    process.env.A6API_BASE_URL || "https://api-a6api.asia/v1"
-  ).replace(/\/+$/, "");
+  const apiKey = getA6ApiKey();
+  const baseUrl = getA6ApiBaseUrl();
   const model = process.env.A6API_MODEL || "gpt-6.2-sol";
 
   if (!apiKey) {
@@ -86,10 +85,7 @@ export async function POST(request: NextRequest) {
   try {
     const upstream = await fetch(`${baseUrl}/chat/completions`, {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
+      headers: getA6ApiHeaders({ "Content-Type": "application/json" }),
       body: JSON.stringify({
         model,
         messages,
