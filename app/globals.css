@@ -1538,6 +1538,9 @@ button {
 .studio-account-nav a:active,.studio-account-nav a:hover{background:rgba(20,241,229,.09)!important}
 
 .studio-retry{display:inline-flex;align-items:center;justify-content:center;margin-top:8px;padding:7px 11px;border:1px solid #267b67;border-radius:8px;background:#123b32;color:#91efd0;font-size:11px;font-weight:700;cursor:pointer}.studio-retry:disabled{opacity:.45;cursor:not-allowed}.studio-retry:active{background:#195342}
+.studio-save{flex:none;display:inline-flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid #2b5147;border-radius:9px;background:#10251f;color:#79dfbd;font-family:inherit;font-size:11px;cursor:pointer}
+.studio-save:disabled{opacity:.55;cursor:not-allowed}
+.studio-notice{margin:0 0 10px;font-size:11px;color:#8be4c7}
 
 /* GPT Chat sidebar — restored Video AI price-list entry */
 .sidebar-price-button{

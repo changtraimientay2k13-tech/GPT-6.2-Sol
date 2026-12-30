@@ -114,6 +114,9 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string Ứng dụng cần quyền truy cập ảnh để chọn ảnh tham chiếu cho video." "$PLIST" 2>/dev/null || \
             /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryUsageDescription Ứng dụng cần quyền truy cập ảnh để chọn ảnh tham chiếu cho video." "$PLIST"
 
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Ứng dụng cần quyền thêm video vào Thư viện ảnh khi bạn bấm Lưu video." "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription Ứng dụng cần quyền thêm video vào Thư viện ảnh khi bạn bấm Lưu video." "$PLIST"
+
       - name: Set GPT-6.2 Sol App Icon
         working-directory: ios-wrapper
         run: |
