@@ -9,6 +9,7 @@ import { observeSolTranslations } from "../../lib/i18n";
 
 type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
+type ByokProviderInfo = {provider:string;label:string;description:string;requiresBaseUrl:boolean;supportsVideo:boolean;defaultBaseUrl:string|null;configured:boolean;maskedKey:string|null;baseUrl:string|null;isActive:boolean;updatedAt:string|null};
 const money = (n:number) => new Intl.NumberFormat("vi-VN",{style:"currency",currency:"VND",maximumFractionDigits:0}).format(n);
 
 export default function MemberPortal() {
@@ -56,6 +57,11 @@ export default function MemberPortal() {
   const [requestSubject,setRequestSubject]=useState("");
   const [requestMessage,setRequestMessage]=useState("");
   const [requestBusy,setRequestBusy]=useState(false);
+  const [byokProviders,setByokProviders]=useState<ByokProviderInfo[]>([]);
+  const [byokDrafts,setByokDrafts]=useState<Record<string,{apiKey:string;baseUrl:string}>>({});
+  const [byokBusy,setByokBusy]=useState("");
+  const [byokFeedback,setByokFeedback]=useState<{kind:"success"|"error"|"info";text:string}|null>(null);
+  const [byokLoaded,setByokLoaded]=useState(false);
   const [authReady,setAuthReady]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const activeUserIdRef=useRef<string|null>(null);
@@ -107,6 +113,7 @@ export default function MemberPortal() {
       setDeveloperMode(false);setEmailNotifications(true);setSettingsFeedback(null);
       setCurrentPassword("");setNewPassword("");setConfirmNewPassword("");
       setRequestSubject("");setRequestMessage("");setPolicyOpen(null);
+      setByokProviders([]);setByokDrafts({});setByokBusy("");setByokFeedback(null);setByokLoaded(false);
       setBusy(false);setResetMode(false);
       setSettingsBusy(false);setProfileBusy(false);setPasswordBusy(false);
       setWalletLoading(false);setCheckingDeposit(false);setCreatingOrder(false);setRequestBusy(false);
@@ -217,6 +224,10 @@ export default function MemberPortal() {
   useEffect(()=>{
     if(!session?.access_token || !["wallet","history","overview"].includes(tab))return;
     void loadWalletSummary();
+  },[session?.access_token,tab]);
+  useEffect(()=>{
+    if(!session?.access_token || tab!=="api")return;
+    void loadByokProviders();
   },[session?.access_token,tab]);
   useEffect(()=>{
     if(drawerOpen && logged && tab!=="wallet") void loadWalletSummary();
@@ -423,6 +434,52 @@ export default function MemberPortal() {
       setNotice("Đã tạo mã nạp tiền riêng cho đơn này. Chỉ chuyển khoản sau khi kiểm tra đúng số tiền và nội dung.");
     }catch(e){setNotice(e instanceof Error?e.message:"Không tạo được mã nạp tiền. Vui lòng thử lại.");}
     finally{setCreatingOrder(false);}
+  };
+  const loadByokProviders=async()=>{
+    if(!session?.access_token)return;
+    setByokFeedback(null);
+    try{
+      const response=await fetch("/api/member/api-keys",{headers:{Authorization:"Bearer "+session.access_token},cache:"no-store"});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||result.message||"Không tải được danh sách key riêng.");
+      setByokProviders(Array.isArray(result.providers)?result.providers:[]);
+      setByokLoaded(true);
+    }catch(e){setByokLoaded(true);setByokFeedback({kind:"error",text:e instanceof Error?e.message:"Không tải được danh sách key riêng."});}
+  };
+  const byokRequest=async(provider:string,action:"save"|"test"|"delete")=>{
+    if(!session?.access_token)return;
+    const draft=byokDrafts[provider]||{apiKey:"",baseUrl:""};
+    const providerInfo=byokProviders.find(item=>item.provider===provider);
+    if(action==="save" && !draft.apiKey.trim() && !providerInfo?.configured){setByokFeedback({kind:"error",text:"Vui lòng nhập API Key trước khi lưu."});return;}
+    if(action==="test" && !draft.apiKey.trim() && !providerInfo?.configured){setByokFeedback({kind:"error",text:"Vui lòng nhập API Key hoặc lưu key trước khi kiểm tra."});return;}
+    setByokBusy(provider+":"+action);setByokFeedback(null);
+    try{
+      let response:Response;
+      if(action==="save"){
+        response=await fetch("/api/member/api-keys",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim(),baseUrl:draft.baseUrl.trim()||null,isActive:true})});
+      }else if(action==="delete"){
+        response=await fetch("/api/member/api-keys?provider="+encodeURIComponent(provider),{method:"DELETE",headers:{Authorization:"Bearer "+session.access_token}});
+      }else{
+        response=await fetch("/api/member/api-keys/test",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+session.access_token},body:JSON.stringify({provider,apiKey:draft.apiKey.trim()||undefined,baseUrl:draft.baseUrl.trim()||undefined})});
+      }
+      const result=await response.json();
+      if(action==="test"){
+        if(!response.ok)throw new Error(result.message||result.error||"Không kiểm tra được key.");
+        const label=result.status==="valid"?"Hợp lệ":result.status==="insufficient_credit"?"Thiếu credit":result.status==="invalid_key"?"Sai key":"Lỗi";
+        setByokFeedback({kind:result.status==="valid"?"success":result.status==="error"?"error":"info",text:`Kiểm tra key ${providerInfo?.label||provider}: ${label} — ${result.message||""}`});
+      }else{
+        if(!response.ok)throw new Error(result.message||result.error||"Không thực hiện được thao tác.");
+        if(action==="delete"){
+          setByokDrafts(prev=>({...prev,[provider]:{apiKey:"",baseUrl:""}}));
+          setByokFeedback({kind:"success",text:"Đã xóa key của "+(providerInfo?.label||provider)+"."});
+        }else{
+          setByokDrafts(prev=>({...prev,[provider]:{apiKey:"",baseUrl:draft.baseUrl.trim()}}));
+          setByokFeedback({kind:"success",text:"Đã lưu key cho "+(providerInfo?.label||provider)+". Key này sẽ được ưu tiên khi tạo video."});
+        }
+        await loadByokProviders();
+      }
+    }catch(e){setByokFeedback({kind:"error",text:e instanceof Error?e.message:"Không thực hiện được thao tác."});}
+    finally{setByokBusy("");}
   };
   const logout=async()=>{if(supabase){const {error}=await supabase.auth.signOut();if(error)setNotice(error.message);else setNotice("Đã đăng xuất.");}};
 
@@ -660,7 +717,7 @@ export default function MemberPortal() {
       </div>}
       {tab==="profile"&&<div style={panel}><h3 style={{marginTop:0}}>Chỉnh sửa thông tin</h3><div style={{display:"grid",gap:14,maxWidth:560}}><div style={{display:"flex",alignItems:"center",gap:16,flexWrap:"wrap"}}><div style={{width:88,height:88,borderRadius:"50%",overflow:"hidden",border:"2px solid var(--line)",background:"var(--soft)",display:"grid",placeItems:"center"}}>{avatarFile?<img src={URL.createObjectURL(avatarFile)} alt="Ảnh đại diện mới" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:profileAvatar?<img src={profileAvatar} alt="Ảnh đại diện" style={{width:"100%",height:"100%",objectFit:"cover"}}/>:<UserRound size={38}/>}</div><label className="sol-action" style={{display:"inline-flex",alignItems:"center",gap:8,cursor:"pointer"}}><Camera size={17}/> Chọn ảnh đại diện<input type="file" accept="image/jpeg,image/png,image/webp" style={{display:"none"}} onChange={e=>setAvatarFile(e.target.files?.[0]||null)}/></label></div><label>Tên hiển thị</label><input className="sol-input" maxLength={40} value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Nhập tên hiển thị"/><label>Email tài khoản</label><input className="sol-input" value={session?.user.email||""} disabled/><button style={btn} disabled={profileBusy} onClick={saveProfile}><Save size={16} style={{verticalAlign:"middle",marginRight:7}}/>{profileBusy?"Đang lưu…":"Lưu thông tin"}</button><small className="sol-muted">Ảnh JPG, PNG hoặc WebP, tối đa 2 MB.</small></div></div>}
       {tab==="password"&&<div style={panel}><h3 style={{marginTop:0}}>Đổi mật khẩu</h3><div style={{display:"grid",gap:12,maxWidth:480}}><label>Mật khẩu hiện tại</label><input className="sol-input" type="password" autoComplete="current-password" value={currentPassword} onChange={e=>setCurrentPassword(e.target.value)} placeholder="Nhập mật khẩu hiện tại"/><label>Mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={newPassword} onChange={e=>setNewPassword(e.target.value)} placeholder="Ít nhất 8 ký tự"/><label>Nhập lại mật khẩu mới</label><input className="sol-input" type="password" autoComplete="new-password" value={confirmNewPassword} onChange={e=>setConfirmNewPassword(e.target.value)} placeholder="Xác nhận mật khẩu mới"/><button style={btn} disabled={passwordBusy} onClick={changePassword}>{passwordBusy?"Đang cập nhật…":"Cập nhật mật khẩu"}</button><button className="sol-action" onClick={resetPassword} disabled={busy}>Gửi liên kết đặt lại qua email</button></div></div>}
-      {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
+      {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API (BYOK)</h3><p className="sol-muted">Lưu API Key riêng của anh để tạo video bằng credit của anh. Khi có key đang kích hoạt, tạo video sẽ dùng key đó và không trừ Token nội bộ. Khóa được mã hóa ở server và chỉ hiển thị dạng mask.</p>{byokFeedback&&<p role="status" aria-live="polite" style={{padding:12,borderRadius:10,background:byokFeedback.kind==="success"?"#123b2c":byokFeedback.kind==="error"?"#451f27":"#123452",color:byokFeedback.kind==="success"?"#8ce5b4":byokFeedback.kind==="error"?"#ffb4bd":"#9fe8ff",overflowWrap:"anywhere",fontSize:13}}>{byokFeedback.text}</p>}{!byokLoaded&&<p className="sol-muted">Đang tải danh sách provider…</p>}{byokProviders.map(info=>{const draft=byokDrafts[info.provider]||{apiKey:"",baseUrl:""};const busyPrefix=byokBusy.split(":")[0]===info.provider?byokBusy:"";return <section key={info.provider} style={{border:"1px solid var(--line)",borderRadius:14,padding:16,marginTop:14,background:"var(--soft)"}}><div className="sol-row" style={{alignItems:"flex-start",flexWrap:"wrap",gap:8}}><div><strong>{info.label}</strong>{info.isActive&&<span style={{marginLeft:8,fontSize:11,padding:"2px 8px",borderRadius:20,background:"#103f33",color:"#7ef0c4"}}>Đang kích hoạt</span>}<p className="sol-muted" style={{margin:"4px 0 0",fontSize:13}}>{info.description}</p></div>{info.configured&&<button type="button" className="sol-action" disabled={Boolean(busyPrefix)} onClick={()=>void byokRequest(info.provider,"delete")} style={{color:"#ff9aa5",borderColor:"#7a3a42"}}>{busyPrefix===info.provider+":delete"?"Đang xóa…":"Xóa"}</button>}</div><div style={{marginTop:10}}><label htmlFor={"byok-key-"+info.provider}>API Key {info.configured?"(để trống để giữ key đã lưu)":""}</label><input id={"byok-key-"+info.provider} className="sol-input" type="password" autoComplete="off" value={draft.apiKey} onChange={e=>setByokDrafts(prev=>({...prev,[info.provider]:{apiKey:e.target.value,baseUrl:draft.baseUrl}}))} placeholder={info.configured?"Đã lưu: "+(info.maskedKey||"••••••••"):"Nhập API Key"}/>{info.configured&&<p className="sol-muted" style={{margin:"-8px 0 12px",fontSize:12}}>Key đã lưu: <b>{info.maskedKey||"••••••••"}</b>{info.updatedAt?" · cập nhật "+new Date(info.updatedAt).toLocaleString("vi-VN"):""}</p>}{(!info.configured||info.requiresBaseUrl)&&<><label htmlFor={"byok-url-"+info.provider}>Base URL {info.requiresBaseUrl?"(bắt buộc)":"(tùy chọn)"}</label><input id={"byok-url-"+info.provider} className="sol-input" type="url" value={draft.baseUrl} onChange={e=>setByokDrafts(prev=>({...prev,[info.provider]:{apiKey:draft.apiKey,baseUrl:e.target.value}}))} placeholder={info.baseUrl||info.defaultBaseUrl||"https://..."}/></>}</div><div style={{display:"flex",gap:10,flexWrap:"wrap"}}><button type="button" style={{...btn,opacity:busyPrefix?0.7:1}} disabled={Boolean(busyPrefix)} onClick={()=>void byokRequest(info.provider,"save")}>{busyPrefix===info.provider+":save"?"Đang lưu…":"Lưu"}</button><button type="button" className="sol-action" disabled={Boolean(busyPrefix)} onClick={()=>void byokRequest(info.provider,"test")}>{busyPrefix===info.provider+":test"?"Đang kiểm tra…":"Kiểm tra key"}</button></div></section>;})}</div>}
       {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Mô tả lỗi gặp phải, thao tác dẫn đến lỗi và kết quả mong muốn. Yêu cầu sẽ được lưu vào hộp thư quản trị.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề lỗi</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Ví dụ: Không mở được mục nạp tiền"/><label>Mô tả chi tiết</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Các bước tái hiện lỗi, thiết bị/trình duyệt và thông báo lỗi…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("bug_report")}>{requestBusy?"Đang gửi…":"Gửi báo lỗi"}</button></div></div>}
       {tab==="settings"&&<div style={{...panel,maxWidth:760}}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted" style={{fontSize:13,marginTop:-8}}>Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.</p><div style={{display:"grid",gap:22}}>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>DEV</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Code2 size={21}/> Chế độ nhà phát triển</span><input type="checkbox" checked={developerMode} onChange={e=>{const enabled=e.target.checked;setDeveloperMode(enabled);if(enabled){selectTab("developer");}}}/></label></section>

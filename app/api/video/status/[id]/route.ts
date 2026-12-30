@@ -1,13 +1,9 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../../lib/supabase/verify-user";
-import {
-  getOpenRouterApiKey,
-  getOpenRouterHeaders,
-  getOpenRouterOrigin,
-  parseOpenRouterFailure,
-  readOpenRouterResponse,
-} from "../../../../../lib/openrouter-video";
+import { getOpenRouterApiKey } from "../../../../../lib/openrouter-video";
+import { getByokAdapter } from "../../../../../lib/byok/providers";
+import { getUserKeyById } from "../../../../../lib/byok/server";
 
 export const runtime = "nodejs";
 
@@ -17,28 +13,54 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   const user = await getAuthenticatedUser(req);
   if (!user) return NextResponse.json({ status: "unauthorized", code: "unauthorized", provider_error: null, error: "Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại." }, { status: 401 });
 
-  const key = getOpenRouterApiKey();
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) return NextResponse.json({ status: "error", code: "missing_openrouter_api_key", provider_error: null, error: "Máy chủ chưa cấu hình OPENROUTER_API_KEY." }, { status: 503 });
   if (!url || !service) return NextResponse.json({ status: "error", code: "missing_supabase_config", provider_error: null, error: "Máy chủ chưa cấu hình Supabase." }, { status: 503 });
 
   const { id } = await ctx.params;
   if (!id || id.includes("/")) return NextResponse.json({ status: "invalid_request", code: "invalid_job_id", provider_error: null, error: "Mã tác vụ không hợp lệ." }, { status: 400 });
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: job } = await admin.from("video_jobs").select("id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+  let job: { id: string; byok_provider?: string | null; byok_key_id?: string | null } | null = null;
+  {
+    const { data, error } = await admin.from("video_jobs").select("id,byok_provider,byok_key_id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+    if (error) {
+      // Older databases without BYOK columns still work for system-key jobs.
+      const legacy = await admin.from("video_jobs").select("id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+      job = legacy.data ? { id: String(legacy.data.id) } : null;
+    } else {
+      job = data;
+    }
+  }
   if (!job) return NextResponse.json({ status: "not_found", code: "job_not_found", provider_error: null, error: "Không tìm thấy tác vụ video của tài khoản này." }, { status: 404 });
 
+  let apiKey = "";
+  let baseUrl: string | null = null;
+  let provider = "openrouter";
+  const isByok = Boolean(job.byok_provider);
+  if (isByok) {
+    provider = String(job.byok_provider);
+    const keyRow = job.byok_key_id ? await getUserKeyById(admin, user.id, String(job.byok_key_id)) : null;
+    if (!keyRow) {
+      return NextResponse.json({ status: "provider_error", code: "byok_key_unavailable", provider_error: null, error: "Key riêng đã dùng cho tác vụ này không còn khả dụng. Không thể kiểm tra trạng thái với provider.", provider_status: null }, { status: 409 });
+    }
+    if (!getByokAdapter(keyRow.provider)) {
+      return NextResponse.json({ status: "provider_error", code: "unsupported_provider", provider_error: null, error: "Provider của key riêng chưa được hỗ trợ.", provider_status: null }, { status: 400 });
+    }
+    apiKey = keyRow.apiKey;
+    baseUrl = keyRow.baseUrl;
+    provider = keyRow.provider;
+  } else {
+    apiKey = getOpenRouterApiKey();
+    if (!apiKey) return NextResponse.json({ status: "error", code: "missing_openrouter_api_key", provider_error: null, error: "Máy chủ chưa cấu hình OPENROUTER_API_KEY." }, { status: 503 });
+  }
+  const adapter = getByokAdapter(provider);
+  if (!adapter) return NextResponse.json({ status: "provider_error", code: "unsupported_provider", provider_error: null, error: "Provider chưa được hỗ trợ.", provider_status: null }, { status: 400 });
+
   try {
-    const response = await fetch(`${getOpenRouterOrigin()}/api/v1/videos/${encodeURIComponent(id)}`, {
-      headers: getOpenRouterHeaders(),
-      cache: "no-store",
-      signal: AbortSignal.timeout(50000),
-    });
-    const { data, rawText } = await readOpenRouterResponse(response);
-    if (!response.ok) {
-      const failure = parseOpenRouterFailure(response.status, data, rawText);
+    const result = await adapter.getVideoStatus({ apiKey, baseUrl, providerJobId: id });
+    if (!result.ok) {
+      const failure = result.failure;
       return NextResponse.json(
         {
           status: "provider_error",
@@ -50,12 +72,13 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         { status: failure.httpStatus },
       );
     }
+    const data = result.data;
 
     const providerStatus = String(data?.status || "in_progress");
     const status = providerStatus === "expired" ? "failed" : providerStatus;
-    const videoUrl = data?.urls?.[0] || data?.unsigned_urls?.[0] || data?.video_url || data?.metadata?.video_url || data?.data?.[0]?.video_url || data?.output?.url || null;
+    const videoUrl = data?.urls?.[0] || data?.unsigned_urls?.[0] || data?.video_url || data?.url || data?.data?.[0]?.video_url || data?.data?.[0]?.url || data?.metadata?.video_url || data?.output?.url || null;
     const providerError = data?.error
-      ? { http_status: response.status, code: "generation_failed", message: String(data.error) }
+      ? { http_status: 200, code: "generation_failed", message: String(data.error) }
       : null;
 
     await admin
@@ -69,7 +92,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       .eq("id", job.id)
       .eq("user_id", user.id);
 
-    if (["failed", "error", "cancelled", "expired"].includes(providerStatus.toLowerCase())) {
+    if (!isByok && ["failed", "error", "cancelled", "expired"].includes(providerStatus.toLowerCase())) {
       await admin.rpc("refund_failed_video_job", { p_provider_job_id: id, p_reason: `OpenRouter xác nhận tác vụ thất bại (${providerStatus}).` });
     }
 
@@ -87,6 +110,8 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       usage: data?.usage,
       error: providerError ? providerError.message : null,
       terminal,
+      billing: isByok ? "byok" : "tokens",
+      provider: isByok ? provider : "system",
     });
   } catch (error) {
     const timeout = error instanceof Error && error.name === "TimeoutError";

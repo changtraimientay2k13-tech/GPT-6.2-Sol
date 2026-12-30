@@ -2,16 +2,9 @@ import { createClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { priceForVideoModel, videoTokenCostForDuration } from "../../../../lib/video-pricing";
-import {
-  buildOpenRouterVideoConfig,
-  fetchOpenRouterVideoModelMeta,
-  getOpenRouterApiKey,
-  getOpenRouterHeaders,
-  getOpenRouterOrigin,
-  parseOpenRouterFailure,
-  readOpenRouterResponse,
-  resolveOpenRouterVideoModel,
-} from "../../../../lib/openrouter-video";
+import { getOpenRouterApiKey } from "../../../../lib/openrouter-video";
+import { getByokAdapter } from "../../../../lib/byok/providers";
+import { getActiveByokKey } from "../../../../lib/byok/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -27,9 +20,8 @@ export async function POST(req: NextRequest) {
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const service = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const openRouterKey = getOpenRouterApiKey();
   if (!url || !service) return NextResponse.json({ status: "error", code: "missing_supabase_config", provider_error: null, error: "Máy chủ chưa cấu hình ví Supabase." }, { status: 503 });
-  if (!openRouterKey) return NextResponse.json({ status: "error", code: "missing_openrouter_api_key", provider_error: null, error: "Máy chủ chưa cấu hình OPENROUTER_API_KEY." }, { status: 503 });
+  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 
   const f = await req.formData();
   const model = String(f.get("model") || "");
@@ -49,96 +41,144 @@ export async function POST(req: NextRequest) {
   const requestKey = req.headers.get("x-request-id") || "";
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestKey)) return NextResponse.json({ status: "invalid_request", code: "missing_request_id", provider_error: null, error: "Thiếu mã yêu cầu duy nhất. Vui lòng tải lại trang." }, { status: 400 });
 
-  const tokenCost = videoTokenCostForDuration(salePriceVnd, seconds);
-  const costVnd = tokenCost * 250;
-  const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: reserve, error: reserveError } = await admin.rpc("reserve_video_tokens", { p_user_id: user.id, p_request_key: requestKey, p_model: model, p_prompt: prompt, p_cost_vnd: costVnd, p_token_cost: tokenCost });
-  if (reserveError) {
-    console.error("Video token reservation failed:", reserveError.message);
-    return NextResponse.json({ status: "error", code: "wallet_reservation_failed", provider_error: null, error: "Không thể xác nhận số dư Token. Chưa gửi yêu cầu tạo video." }, { status: 503 });
-  }
-  if (reserve?.status === "insufficient") return NextResponse.json({ status: "insufficient_tokens", code: "insufficient_tokens", provider_error: null, error: `Không đủ Token. Cần ${tokenCost.toLocaleString("vi-VN")} Token; số dư hiện tại ${Number(reserve.token_balance || 0).toLocaleString("vi-VN")} Token.`, requiredToken: tokenCost, balanceToken: reserve.token_balance }, { status: 402 });
-  if (reserve?.status === "no_wallet") return NextResponse.json({ status: "not_found", code: "no_wallet", provider_error: null, error: "Chưa tìm thấy ví thành viên." }, { status: 404 });
-  if (reserve?.status === "conflict") return NextResponse.json({ status: "conflict", code: "request_key_conflict", provider_error: null, error: "Mã yêu cầu đã được sử dụng." }, { status: 409 });
-  if (reserve?.status === "duplicate") {
-    if (reserve.provider_job_id) return NextResponse.json({ status: reserve.job_status || "pending", code: "ok", provider_error: null, id: reserve.provider_job_id, recordId: reserve.job_id, duplicate: true, tokenCost: reserve.token_cost }, { status: 202 });
-    return NextResponse.json({ status: "conflict", code: "request_in_progress", provider_error: null, error: "Yêu cầu này đang được gửi hoặc cần đối soát. Không gửi lại để tránh phát sinh phí trùng." }, { status: 409 });
-  }
+  // BYOK: use the user's active provider key and skip internal Token charges.
+  let byok = await getActiveByokKey(admin, user.id);
+  if (byok && !getByokAdapter(byok.provider)) byok = null;
+  const adapter = getByokAdapter(byok ? byok.provider : "openrouter");
+  const apiKey = byok ? byok.apiKey : getOpenRouterApiKey();
+  if (!adapter) return NextResponse.json({ status: "error", code: "unsupported_provider", provider_error: null, error: "Provider của key riêng chưa được hỗ trợ." }, { status: 400 });
+  if (!apiKey) return NextResponse.json({ status: "error", code: "missing_openrouter_api_key", provider_error: null, error: "Máy chủ chưa cấu hình OPENROUTER_API_KEY." }, { status: 503 });
 
-  const recordId = String(reserve?.job_id || "");
-  if (!recordId) return NextResponse.json({ status: "error", code: "missing_job_record", provider_error: null, error: "Không xác định được bản ghi video đã giữ Token." }, { status: 503 });
+  let tokenCost = 0;
+  let costVnd = 0;
+  let recordId = "";
+
+  if (byok) {
+    const { data: existing, error: existingError } = await admin
+      .from("video_jobs")
+      .select("id,user_id,provider_job_id,status,token_cost")
+      .eq("request_key", requestKey)
+      .maybeSingle();
+    if (existingError) {
+      return NextResponse.json({ status: "error", code: "job_lookup_failed", provider_error: null, error: "Không kiểm tra được mã yêu cầu video." }, { status: 503 });
+    }
+    if (existing) {
+      if (existing.user_id !== user.id) return NextResponse.json({ status: "conflict", code: "request_key_conflict", provider_error: null, error: "Mã yêu cầu đã được sử dụng." }, { status: 409 });
+      if (existing.provider_job_id) return NextResponse.json({ status: existing.status || "pending", code: "ok", provider_error: null, id: existing.provider_job_id, recordId: existing.id, duplicate: true, tokenCost: 0 }, { status: 202 });
+      return NextResponse.json({ status: "conflict", code: "request_in_progress", provider_error: null, error: "Yêu cầu này đang được gửi hoặc cần đối soát. Không gửi lại để tránh phát sinh phí trùng." }, { status: 409 });
+    }
+    const { data: inserted, error: insertError } = await admin
+      .from("video_jobs")
+      .insert({
+        user_id: user.id,
+        request_key: requestKey,
+        model,
+        prompt,
+        status: "submitting",
+        cost_vnd: 0,
+        token_cost: 0,
+        seconds,
+        size,
+        mode,
+        byok_provider: byok.provider,
+        byok_key_id: byok.id,
+      })
+      .select("id")
+      .single();
+    if (insertError || !inserted?.id) {
+      const duplicate = insertError?.code === "23505";
+      return NextResponse.json({ status: duplicate ? "conflict" : "error", code: duplicate ? "request_key_conflict" : "job_create_failed", provider_error: null, error: duplicate ? "Mã yêu cầu đã được sử dụng." : "Không tạo được bản ghi video. Chưa gửi yêu cầu tạo video." }, { status: duplicate ? 409 : 503 });
+    }
+    recordId = String(inserted.id);
+  } else {
+    tokenCost = videoTokenCostForDuration(salePriceVnd, seconds);
+    costVnd = tokenCost * 250;
+    const { data: reserve, error: reserveError } = await admin.rpc("reserve_video_tokens", { p_user_id: user.id, p_request_key: requestKey, p_model: model, p_prompt: prompt, p_cost_vnd: costVnd, p_token_cost: tokenCost });
+    if (reserveError) {
+      console.error("Video token reservation failed:", reserveError.message);
+      return NextResponse.json({ status: "error", code: "wallet_reservation_failed", provider_error: null, error: "Không thể xác nhận số dư Token. Chưa gửi yêu cầu tạo video." }, { status: 503 });
+    }
+    if (reserve?.status === "insufficient") return NextResponse.json({ status: "insufficient_tokens", code: "insufficient_tokens", provider_error: null, error: `Không đủ Token. Cần ${tokenCost.toLocaleString("vi-VN")} Token; số dư hiện tại ${Number(reserve.token_balance || 0).toLocaleString("vi-VN")} Token.`, requiredToken: tokenCost, balanceToken: reserve.token_balance }, { status: 402 });
+    if (reserve?.status === "no_wallet") return NextResponse.json({ status: "not_found", code: "no_wallet", provider_error: null, error: "Chưa tìm thấy ví thành viên." }, { status: 404 });
+    if (reserve?.status === "conflict") return NextResponse.json({ status: "conflict", code: "request_key_conflict", provider_error: null, error: "Mã yêu cầu đã được sử dụng." }, { status: 409 });
+    if (reserve?.status === "duplicate") {
+      if (reserve.provider_job_id) return NextResponse.json({ status: reserve.job_status || "pending", code: "ok", provider_error: null, id: reserve.provider_job_id, recordId: reserve.job_id, duplicate: true, tokenCost: reserve.token_cost }, { status: 202 });
+      return NextResponse.json({ status: "conflict", code: "request_in_progress", provider_error: null, error: "Yêu cầu này đang được gửi hoặc cần đối soát. Không gửi lại để tránh phát sinh phí trùng." }, { status: 409 });
+    }
+    recordId = String(reserve?.job_id || "");
+    if (!recordId) return NextResponse.json({ status: "error", code: "missing_job_record", provider_error: null, error: "Không xác định được bản ghi video đã giữ Token." }, { status: 503 });
+  }
 
   let sourceImagePath: string | null = null;
   if (image instanceof File) {
     sourceImagePath = user.id + "/" + requestKey + "-" + image.name.replace(/[^a-zA-Z0-9._-]/g, "_").slice(-100);
     const { error: uploadError } = await admin.storage.from("video-reference-images").upload(sourceImagePath, image, { contentType: image.type, upsert: false });
     if (uploadError) {
-      await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: "Không lưu được ảnh tham chiếu để bảo đảm khả năng tạo lại." });
-      return NextResponse.json({ status: "error", code: "reference_upload_failed", provider_error: null, error: "Không lưu được ảnh tham chiếu. Token đã được hoàn lại." }, { status: 503 });
+      if (byok) await admin.from("video_jobs").update({ status: "failed", error_message: "Không lưu được ảnh tham chiếu.", updated_at: new Date().toISOString() }).eq("id", recordId).eq("user_id", user.id);
+      else await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: "Không lưu được ảnh tham chiếu để bảo đảm khả năng tạo lại." });
+      return NextResponse.json({ status: "error", code: "reference_upload_failed", provider_error: null, error: byok ? "Không lưu được ảnh tham chiếu. Chưa gửi yêu cầu tạo video." : "Không lưu được ảnh tham chiếu. Token đã được hoàn lại." }, { status: 503 });
     }
   }
 
-  const { error: metadataError } = await admin.from("video_jobs").update({ seconds, size, mode, source_image_path: sourceImagePath }).eq("id", recordId).eq("user_id", user.id);
-  if (metadataError) {
-    if (sourceImagePath) await admin.storage.from("video-reference-images").remove([sourceImagePath]);
-    await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: "Không lưu được thông tin tác vụ video." });
-    return NextResponse.json({ status: "error", code: "job_metadata_failed", provider_error: null, error: "Không lưu được thông tin video. Token đã được hoàn lại." }, { status: 503 });
+  if (!byok) {
+    const { error: metadataError } = await admin.from("video_jobs").update({ seconds, size, mode, source_image_path: sourceImagePath }).eq("id", recordId).eq("user_id", user.id);
+    if (metadataError) {
+      if (sourceImagePath) await admin.storage.from("video-reference-images").remove([sourceImagePath]);
+      await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: "Không lưu được thông tin tác vụ video." });
+      return NextResponse.json({ status: "error", code: "job_metadata_failed", provider_error: null, error: "Không lưu được thông tin video. Token đã được hoàn lại." }, { status: 503 });
+    }
+  } else if (sourceImagePath) {
+    const { error: metadataError } = await admin.from("video_jobs").update({ source_image_path: sourceImagePath }).eq("id", recordId).eq("user_id", user.id);
+    if (metadataError) {
+      await admin.storage.from("video-reference-images").remove([sourceImagePath]);
+      await admin.from("video_jobs").update({ status: "failed", error_message: "Không lưu được thông tin tác vụ video.", updated_at: new Date().toISOString() }).eq("id", recordId).eq("user_id", user.id);
+      return NextResponse.json({ status: "error", code: "job_metadata_failed", provider_error: null, error: "Không lưu được thông tin video. Chưa gửi yêu cầu tạo video." }, { status: 503 });
+    }
   }
 
-  const openRouterModel = resolveOpenRouterVideoModel(model);
-  const meta = await fetchOpenRouterVideoModelMeta(openRouterModel);
-  const videoConfig = buildOpenRouterVideoConfig(openRouterModel, size, meta);
-  const payload: Record<string, unknown> = {
-    model: videoConfig.model,
-    prompt,
-    duration: videoConfig.duration,
-    resolution: videoConfig.resolution,
-    aspect_ratio: videoConfig.aspect_ratio,
-    generate_audio: videoConfig.generate_audio,
-  };
-  if (image instanceof File) {
-    payload.frame_images = [
-      {
-        type: "image_url",
-        image_url: { url: await fileToDataUrl(image) },
-        frame_type: "first_frame",
-      },
-    ];
-  }
+  let referenceImageDataUrl: string | null = null;
+  if (image instanceof File) referenceImageDataUrl = await fileToDataUrl(image);
 
-  const origin = getOpenRouterOrigin();
   try {
-    const response = await fetch(`${origin}/api/v1/videos`, {
-      method: "POST",
-      headers: getOpenRouterHeaders({ "Content-Type": "application/json" }),
-      body: JSON.stringify(payload),
-      cache: "no-store",
-      signal: AbortSignal.timeout(240000),
+    const result = await adapter.createVideo({
+      apiKey,
+      baseUrl: byok ? byok.baseUrl : null,
+      appModel: model,
+      prompt,
+      seconds,
+      size,
+      referenceImageDataUrl,
     });
-    const { data, rawText } = await readOpenRouterResponse(response);
-    if (!response.ok) {
-      const failure = parseOpenRouterFailure(response.status, data, rawText);
-      await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: `OpenRouter HTTP ${response.status} (${failure.code})` });
+
+    if (!result.ok) {
+      const failure = result.failure;
+      if (byok) {
+        await admin.from("video_jobs").update({ status: "failed", error_message: `BYOK ${byok.provider}: ${failure.code}`, updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
+      } else {
+        await admin.rpc("refund_video_reservation", { p_request_key: requestKey, p_reason: `OpenRouter HTTP ${failure.httpStatus} (${failure.code})` });
+      }
       return NextResponse.json(
         {
           status: "failed",
           code: failure.code,
           provider_error: failure.provider_error,
-          error: `${failure.error} Token đã được hoàn lại.`,
+          error: byok ? failure.error : `${failure.error} Token đã được hoàn lại.`,
           recordId,
-          openrouter_model: openRouterModel,
+          billing: byok ? "byok" : "tokens",
+          provider: byok ? byok.provider : "system",
+          model,
         },
         { status: failure.httpStatus },
       );
     }
 
-    const providerId = String(data?.id || "");
+    const providerId = String(result.providerJobId || "");
     if (!providerId) {
-      await admin.from("video_jobs").update({ status: "submission_unknown", error_message: "OpenRouter response did not contain a task id", updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
-      return NextResponse.json({ status: "submission_unknown", code: "missing_provider_job_id", provider_error: null, error: "OpenRouter không trả mã tác vụ. Token đang được giữ để đối soát; vui lòng không gửi lại yêu cầu.", recordId }, { status: 202 });
+      await admin.from("video_jobs").update({ status: "submission_unknown", error_message: `${adapter.label} response did not contain a task id`, updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
+      return NextResponse.json({ status: "submission_unknown", code: "missing_provider_job_id", provider_error: null, error: byok ? `${adapter.label} không trả mã tác vụ. Yêu cầu cần được đối soát; vui lòng không gửi lại yêu cầu.` : "OpenRouter không trả mã tác vụ. Token đang được giữ để đối soát; vui lòng không gửi lại yêu cầu.", recordId }, { status: 202 });
     }
 
-    const providerStatus = String(data?.status || "pending");
+    const providerStatus = String(result.status || "pending");
     const finish = await admin.rpc("finish_video_submission", { p_request_key: requestKey, p_provider_job_id: providerId, p_status: providerStatus });
     if (finish.error) await admin.from("video_jobs").update({ provider_job_id: providerId, status: providerStatus, updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
 
@@ -148,28 +188,32 @@ export async function POST(req: NextRequest) {
         code: "ok",
         provider_error: null,
         id: providerId,
-        polling_url: String(data?.polling_url || `${origin}/api/v1/videos/${encodeURIComponent(providerId)}`),
-        openrouter_model: videoConfig.model,
-        resolution: videoConfig.resolution,
-        duration: videoConfig.duration,
-        aspect_ratio: videoConfig.aspect_ratio,
-        generate_audio: videoConfig.generate_audio,
+        polling_url: result.pollingUrl,
+        openrouter_model: result.model,
+        resolution: result.resolution,
+        duration: result.duration,
+        aspect_ratio: result.aspect_ratio,
+        generate_audio: result.generate_audio,
         recordId,
         retryNumber: 0,
-        tokenCost,
-        costVnd,
+        tokenCost: byok ? 0 : tokenCost,
+        costVnd: byok ? 0 : costVnd,
+        billing: byok ? "byok" : "tokens",
+        provider: byok ? byok.provider : "system",
       },
       { status: 202 },
     );
   } catch (error) {
     const timeout = error instanceof Error && error.name === "TimeoutError";
-    await admin.from("video_jobs").update({ status: "submission_unknown", error_message: timeout ? "OpenRouter request timed out; provider acceptance is unknown" : "OpenRouter connection failed; provider acceptance is unknown", updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
+    await admin.from("video_jobs").update({ status: "submission_unknown", error_message: timeout ? `${adapter.label} request timed out; provider acceptance is unknown` : `${adapter.label} connection failed; provider acceptance is unknown`, updated_at: new Date().toISOString() }).eq("request_key", requestKey).eq("user_id", user.id);
     return NextResponse.json(
       {
         status: "submission_unknown",
         code: timeout ? "provider_timeout" : "provider_connection_failed",
         provider_error: null,
-        error: timeout ? "Hết thời gian chờ và chưa xác định OpenRouter đã nhận tác vụ hay chưa. Token đang được giữ để tránh gửi trùng; vui lòng liên hệ admin đối soát." : "Mất kết nối khi gửi yêu cầu; Token đang được giữ để đối soát, vui lòng không gửi lại ngay.",
+        error: timeout
+          ? (byok ? `${adapter.label} hết thời gian chờ và chưa xác định đã nhận tác vụ hay chưa. Vui lòng không gửi lại yêu cầu.` : "Hết thời gian chờ và chưa xác định OpenRouter đã nhận tác vụ hay chưa. Token đang được giữ để tránh gửi trùng; vui lòng liên hệ admin đối soát.")
+          : (byok ? `${adapter.label} mất kết nối khi gửi yêu cầu; vui lòng không gửi lại ngay.` : "Mất kết nối khi gửi yêu cầu; Token đang được giữ để đối soát, vui lòng không gửi lại ngay."),
       },
       { status: 504 },
     );
