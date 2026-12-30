@@ -1,56 +1,75 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { priceForVideoModel, videoTokenCost, VIDEO_MODEL_IDS } from "../../../../lib/video-pricing";
-import { getA6ApiBaseUrl, getA6ApiHeaders, getA6ApiKey } from "../../../../lib/a6api";
+import {
+  getOpenRouterApiKey,
+  getOpenRouterHeaders,
+  getOpenRouterOrigin,
+  OPENROUTER_VIDEO_MODEL_MAP,
+  parseOpenRouterFailure,
+  readOpenRouterResponse,
+} from "../../../../lib/openrouter-video";
 
 export const runtime = "nodejs";
 
 export async function GET(request: Request) {
   const user = await getAuthenticatedUser(request);
-  if (!user) return NextResponse.json({ error: "Vui lòng đăng nhập để sử dụng Video AI Studio." }, { status: 401 });
+  if (!user) return NextResponse.json({ status: "unauthorized", code: "unauthorized", provider_error: null, error: "Vui lòng đăng nhập để sử dụng Video AI Studio." }, { status: 401 });
 
-  const key = getA6ApiKey();
-  const base = getA6ApiBaseUrl();
-  if (!key) return NextResponse.json({ error: "Máy chủ chưa cấu hình A6API_API_KEY." }, { status: 503 });
+  const key = getOpenRouterApiKey();
+  if (!key) return NextResponse.json({ status: "error", code: "missing_openrouter_api_key", provider_error: null, error: "Máy chủ chưa cấu hình OPENROUTER_API_KEY." }, { status: 503 });
 
   try {
-    const response = await fetch(base + "/models", {
-      headers: getA6ApiHeaders(),
-      cache: "no-store"
+    const response = await fetch(`${getOpenRouterOrigin()}/api/v1/videos/models`, {
+      headers: getOpenRouterHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(30000),
     });
+    const { data, rawText } = await readOpenRouterResponse(response);
     if (!response.ok) {
-      return NextResponse.json({ error: "A6API không lấy được model (HTTP " + response.status + ")." }, { status: response.status });
+      const failure = parseOpenRouterFailure(response.status, data, rawText);
+      return NextResponse.json(
+        { status: "provider_error", code: failure.code, provider_error: failure.provider_error, error: failure.error },
+        { status: failure.httpStatus },
+      );
     }
 
-    const data = await response.json();
-    const rows = Array.isArray(data.data) ? data.data : Array.isArray(data.models) ? data.models : [];
-    const availableById = new Map<string, string>();
+    const rows: Array<{ id?: string }> = Array.isArray(data?.data) ? data.data : [];
+    const providerIds = new Set(rows.map((item) => String(item?.id || "").toLowerCase()).filter(Boolean));
 
-    for (const item of rows) {
-      if (item && typeof item.id === "string" && priceForVideoModel(item.id) !== null) {
-        availableById.set(item.id.toLowerCase(), item.id);
-      }
-    }
-
-    // Preserve the exact agreed order; never invent IDs that the provider did not return.
-    const models = VIDEO_MODEL_IDS.flatMap((configuredId) => {
-      const providerId = availableById.get(configuredId.toLowerCase());
-      if (!providerId) return [];
-      const priceVnd = priceForVideoModel(providerId);
+    // Keep the agreed price-table order, but put the light test model first.
+    const orderedConfiguredIds = ["veo-3.1-lite", ...VIDEO_MODEL_IDS.filter((id) => id !== "veo-3.1-lite")];
+    const models = orderedConfiguredIds.flatMap((configuredId) => {
+      const providerId = OPENROUTER_VIDEO_MODEL_MAP[configuredId.toLowerCase()];
+      if (!providerId || !providerIds.has(providerId.toLowerCase())) return [];
+      const priceVnd = priceForVideoModel(configuredId);
       if (priceVnd === null) return [];
-      return [{ id: providerId, priceVnd, tokenCost: videoTokenCost(priceVnd) }];
+      return [{ id: configuredId, providerModel: providerId, priceVnd, tokenCost: videoTokenCost(priceVnd) }];
     });
 
     const availableIds = new Set(models.map((item) => item.id.toLowerCase()));
     const missingModelIds = VIDEO_MODEL_IDS.filter((id) => !availableIds.has(id.toLowerCase()));
 
     return NextResponse.json({
+      status: "ok",
+      code: "ok",
+      provider_error: null,
+      provider: "openrouter",
       models,
       pricedModelCount: models.length,
       totalConfiguredPrices: VIDEO_MODEL_IDS.length,
-      missingModelIds
+      missingModelIds,
     });
-  } catch {
-    return NextResponse.json({ error: "Không kết nối được A6API." }, { status: 502 });
+  } catch (error) {
+    const timeout = error instanceof Error && error.name === "TimeoutError";
+    return NextResponse.json(
+      {
+        status: "provider_error",
+        code: timeout ? "provider_timeout" : "provider_connection_failed",
+        provider_error: null,
+        error: timeout ? "Hết thời gian chờ khi lấy danh sách model OpenRouter." : "Không kết nối được OpenRouter.",
+      },
+      { status: 502 },
+    );
   }
 }
