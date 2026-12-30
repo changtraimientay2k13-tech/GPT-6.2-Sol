@@ -22,13 +22,18 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
   if (!id || id.includes("/")) return NextResponse.json({ status: "invalid_request", code: "invalid_job_id", provider_error: null, error: "Mã tác vụ không hợp lệ." }, { status: 400 });
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
-  let job: { id: string; byok_provider?: string | null; byok_key_id?: string | null } | null = null;
+  let job: { id: string; byok_provider?: string | null; byok_key_id?: string | null; polling_url?: string | null } | null = null;
   {
-    const { data, error } = await admin.from("video_jobs").select("id,byok_provider,byok_key_id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+    const { data, error } = await admin.from("video_jobs").select("id,byok_provider,byok_key_id,polling_url").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
     if (error) {
-      // Older databases without BYOK columns still work for system-key jobs.
-      const legacy = await admin.from("video_jobs").select("id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
-      job = legacy.data ? { id: String(legacy.data.id) } : null;
+      // Older databases without the newer columns still work for existing jobs.
+      const withByok = await admin.from("video_jobs").select("id,byok_provider,byok_key_id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+      if (withByok.error) {
+        const legacy = await admin.from("video_jobs").select("id").eq("provider_job_id", id).eq("user_id", user.id).maybeSingle();
+        job = legacy.data ? { id: String(legacy.data.id) } : null;
+      } else {
+        job = withByok.data;
+      }
     } else {
       job = data;
     }
@@ -43,31 +48,44 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         { status: 503 },
       );
     }
+    const persistPixazoJob = async (patch: { status: string; video_url: string | null; error_message?: string | null; error_code?: string | null; provider_status?: string | null }) => {
+      const updatedAt = new Date().toISOString();
+      const first = await admin.from("video_jobs").update({ ...patch, updated_at: updatedAt }).eq("id", job.id).eq("user_id", user.id);
+      if (!first.error) return;
+      const { error_code, provider_status, ...base } = patch;
+      const fallback = await admin.from("video_jobs").update({ ...base, updated_at: updatedAt }).eq("id", job.id).eq("user_id", user.id);
+      if (fallback.error) console.error("[pixazo] status job update failed", fallback.error.message);
+    };
     try {
-      const result = await getPixazoVideoStatus({ apiKey: pixazoKey, providerJobId: id });
+      const result = await getPixazoVideoStatus({ apiKey: pixazoKey, providerJobId: id, pollingUrl: job.polling_url || null });
       if (!result.ok) {
         const failure = result.failure;
+        // Record the real provider rejection so history shows the reason.
+        await persistPixazoJob({
+          status: "provider_error",
+          video_url: null,
+          error_message: `${failure.code}: ${failure.provider_error.message}`.slice(0, 500),
+          error_code: String(failure.provider_error.code ?? failure.code),
+          provider_status: "PROVIDER_ERROR",
+        });
         return NextResponse.json(
           { status: "provider_error", code: failure.code, provider_error: failure.provider_error, error: failure.error, provider_status: null },
           { status: failure.httpStatus },
         );
       }
       const status = result.status;
-      const providerError = result.error ? { http_status: 200, code: "generation_failed", message: result.error } : null;
-      await admin
-        .from("video_jobs")
-        .update({
-          status,
-          video_url: result.videoUrl,
-          ...(result.error ? { error_message: result.error.slice(0, 500) } : {}),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", job.id)
-        .eq("user_id", user.id);
+      const providerError = result.providerError || (result.error ? { http_status: 200, code: result.errorCode || "generation_failed", message: result.error } : null);
+      await persistPixazoJob({
+        status,
+        video_url: result.videoUrl,
+        ...(result.error ? { error_message: result.error.slice(0, 500), error_code: result.errorCode || "generation_failed" } : {}),
+        provider_status: result.providerStatus,
+      });
       const terminal = status === "completed" || status === "failed";
       return NextResponse.json({
         status,
-        code: status === "failed" ? "generation_failed" : "ok",
+        code: status === "failed" ? (result.errorCode || "generation_failed") : "ok",
+        error_code: result.errorCode,
         provider_status: result.providerStatus,
         provider_error: providerError,
         id,
@@ -79,6 +97,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
       });
     } catch (error) {
       const timeout = error instanceof Error && error.name === "TimeoutError";
+      console.error("[pixazo] status request threw", timeout ? "TimeoutError" : (error instanceof Error ? error.message : String(error)));
       return NextResponse.json(
         {
           status: "provider_error",

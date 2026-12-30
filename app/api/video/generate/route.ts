@@ -1,4 +1,4 @@
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthenticatedUser } from "../../../../lib/supabase/verify-user";
 import { isPixazoVideoModel, priceForVideoModel, videoTokenCostForDuration } from "../../../../lib/video-pricing";
@@ -13,6 +13,26 @@ export const maxDuration = 300;
 async function fileToDataUrl(file: File): Promise<string> {
   const bytes = Buffer.from(await file.arrayBuffer());
   return `data:${file.type || "image/jpeg"};base64,${bytes.toString("base64")}`;
+}
+
+type PixazoJobPatch = {
+  status?: string;
+  error_message?: string | null;
+  error_code?: string | null;
+  polling_url?: string | null;
+  provider_status?: string | null;
+};
+
+// Writes Pixazo debug columns when the migration is applied. Older databases
+// without error_code/polling_url/provider_status still get status + error_message.
+async function updatePixazoJob(admin: SupabaseClient, recordId: string, userId: string, patch: PixazoJobPatch) {
+  const updatedAt = new Date().toISOString();
+  const first = await admin.from("video_jobs").update({ ...patch, updated_at: updatedAt }).eq("id", recordId).eq("user_id", userId);
+  if (!first.error) return;
+  const { error_code, polling_url, provider_status, ...base } = patch;
+  if (!error_code && !polling_url && !provider_status) return;
+  const fallback = await admin.from("video_jobs").update({ ...base, updated_at: updatedAt }).eq("id", recordId).eq("user_id", userId);
+  if (fallback.error) console.error("[pixazo] job update failed", fallback.error.message);
 }
 
 export async function POST(req: NextRequest) {
@@ -102,11 +122,12 @@ export async function POST(req: NextRequest) {
       const result = await createPixazoVideo({ apiKey: pixazoKey, prompt });
       if (!result.ok) {
         const failure = result.failure;
-        await admin
-          .from("video_jobs")
-          .update({ status: "failed", error_message: `Pixazo: ${failure.code}`, updated_at: new Date().toISOString() })
-          .eq("id", pixazoRecordId)
-          .eq("user_id", user.id);
+        const detail = `${failure.code}: ${failure.provider_error.message}`;
+        await updatePixazoJob(admin, pixazoRecordId, user.id, {
+          status: "failed",
+          error_message: detail.slice(0, 500),
+          error_code: String(failure.provider_error.code ?? failure.code),
+        });
         return NextResponse.json(
           { status: "failed", code: failure.code, provider_error: failure.provider_error, error: failure.error, recordId: pixazoRecordId, billing: "free", provider: PIXAZO_PROVIDER_ID, model },
           { status: failure.httpStatus },
@@ -114,11 +135,13 @@ export async function POST(req: NextRequest) {
       }
       const providerId = result.requestId;
       if (!providerId) {
-        await admin
-          .from("video_jobs")
-          .update({ status: "submission_unknown", error_message: "Pixazo response did not contain a request_id", updated_at: new Date().toISOString() })
-          .eq("id", pixazoRecordId)
-          .eq("user_id", user.id);
+        await updatePixazoJob(admin, pixazoRecordId, user.id, {
+          status: "submission_unknown",
+          error_message: "Pixazo response did not contain a request_id",
+          error_code: "missing_provider_job_id",
+          polling_url: result.pollingUrl || null,
+          provider_status: result.providerStatus,
+        });
         return NextResponse.json(
           { status: "submission_unknown", code: "missing_provider_job_id", provider_error: null, error: "Pixazo không trả mã tác vụ. Vui lòng không gửi lại yêu cầu.", recordId: pixazoRecordId },
           { status: 202 },
@@ -132,6 +155,10 @@ export async function POST(req: NextRequest) {
           .eq("id", pixazoRecordId)
           .eq("user_id", user.id);
       }
+      await updatePixazoJob(admin, pixazoRecordId, user.id, {
+        polling_url: result.pollingUrl || null,
+        provider_status: result.providerStatus,
+      });
       return NextResponse.json(
         {
           status: result.status,
@@ -152,15 +179,12 @@ export async function POST(req: NextRequest) {
       );
     } catch (error) {
       const timeout = error instanceof Error && error.name === "TimeoutError";
-      await admin
-        .from("video_jobs")
-        .update({
-          status: "submission_unknown",
-          error_message: timeout ? "Pixazo request timed out; provider acceptance is unknown" : "Pixazo connection failed; provider acceptance is unknown",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", pixazoRecordId)
-        .eq("user_id", user.id);
+      await updatePixazoJob(admin, pixazoRecordId, user.id, {
+        status: "submission_unknown",
+        error_message: timeout ? "Pixazo request timed out; provider acceptance is unknown" : (error instanceof Error ? `Pixazo connection failed: ${error.message}` : "Pixazo connection failed; provider acceptance is unknown"),
+        error_code: timeout ? "provider_timeout" : "provider_connection_failed",
+      });
+      console.error("[pixazo] create request threw", timeout ? "TimeoutError" : (error instanceof Error ? error.message : String(error)));
       return NextResponse.json(
         {
           status: "submission_unknown",
