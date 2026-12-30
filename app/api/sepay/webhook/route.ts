@@ -22,7 +22,7 @@ function jsonError(message: string, status: number) {
 export async function POST(request: NextRequest) {
   const secret = process.env.SEPAY_WEBHOOK_SECRET;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const serviceRoleKey = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY;
   const expectedAccount = process.env.SEPAY_BANK_ACCOUNT_NUMBER;
 
   if (!secret || !supabaseUrl || !serviceRoleKey || !expectedAccount) {

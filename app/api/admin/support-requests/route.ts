@@ -5,10 +5,10 @@ export const runtime = "nodejs";
 
 async function getAdmin(request: NextRequest) {
   const url=process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const publishableKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const serviceRoleKey=process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const publishableKey=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const serviceRoleKey=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY;
   const adminEmail=process.env.ADMIN_EMAIL?.trim().toLowerCase();
-  if(!url||!publishableKey||!serviceRoleKey||!adminEmail) return {error:NextResponse.json({error:"Máy chủ chưa cấu hình ADMIN_EMAIL hoặc Supabase."},{status:503})};
+  if(!url||!publishableKey||!serviceRoleKey||!adminEmail){const missing=[!url&&"NEXT_PUBLIC_SUPABASE_URL",!publishableKey&&"NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",!serviceRoleKey&&"SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY",!adminEmail&&"ADMIN_EMAIL"].filter(Boolean);return {error:NextResponse.json({error:"Máy chủ chưa cấu hình: "+missing.join(", ")+"."},{status:503})};}
   const token=request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
   if(!token)return {error:NextResponse.json({error:"Chưa đăng nhập."},{status:401})};
   const auth=createClient(url,publishableKey,{auth:{persistSession:false,autoRefreshToken:false}});

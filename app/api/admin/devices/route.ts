@@ -3,8 +3,8 @@ import {timingSafeEqual} from "node:crypto";
 import {NextRequest,NextResponse} from "next/server";
 export const runtime="nodejs";
 async function getAdmin(req:NextRequest){
- const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,service=process.env.SUPABASE_SERVICE_ROLE_KEY,email=process.env.ADMIN_EMAIL?.trim().toLowerCase(),adminPassword=process.env.ADMIN_PASSWORD;
- if(!url||!key||!service||!email||!adminPassword)return {error:NextResponse.json({error:"Máy chủ chưa cấu hình đầy đủ thông tin quản trị."},{status:503})};
+ const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY||process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,service=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY,email=process.env.ADMIN_EMAIL?.trim().toLowerCase(),adminPassword=process.env.ADMIN_PASSWORD;
+ if(!url||!key||!service||!email||!adminPassword){const missing=[!url&&"NEXT_PUBLIC_SUPABASE_URL",!key&&"NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",!service&&"SUPABASE_SECRET_KEY/SUPABASE_SERVICE_ROLE_KEY",!email&&"ADMIN_EMAIL",!adminPassword&&"ADMIN_PASSWORD"].filter(Boolean);return {error:NextResponse.json({error:"Máy chủ chưa cấu hình: "+missing.join(", ")+"."},{status:503})};}
  const supplied=req.headers.get("x-admin-password")||"";
  const expected=Buffer.from(adminPassword),actual=Buffer.from(supplied);
  if(actual.length!==expected.length||!timingSafeEqual(actual,expected))return {error:NextResponse.json({error:"Mật khẩu quản trị không chính xác."},{status:401})};
