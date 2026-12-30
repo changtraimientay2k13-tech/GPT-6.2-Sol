@@ -49,6 +49,15 @@ PLIST="ios/App/App/Info.plist"
 /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string Ứng dụng cần quyền thêm video vào Thư viện ảnh khi bạn bấm Lưu video." "$PLIST" 2>/dev/null || \
   /usr/libexec/PlistBuddy -c "Set :NSPhotoLibraryAddUsageDescription Ứng dụng cần quyền thêm video vào Thư viện ảnh khi bạn bấm Lưu video." "$PLIST"
 
+# Register gpt62sol:// so Google OAuth can return from the system browser.
+if ! /usr/libexec/PlistBuddy -c "Print :CFBundleURLTypes" "$PLIST" >/dev/null 2>&1; then
+  /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" "$PLIST"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" "$PLIST"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.changtraimientay2k13.gpt62sol" "$PLIST"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST"
+  /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string gpt62sol" "$PLIST"
+fi
+
 ICON_SOURCE="$(find . -maxdepth 1 -type f -iname '*.png' ! -name 'AppIcon-1024.png' | head -n 1)"
 if [ -n "$ICON_SOURCE" ]; then
   ICON_SET="ios/App/App/Assets.xcassets/AppIcon.appiconset"

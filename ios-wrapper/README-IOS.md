@@ -83,6 +83,18 @@ npx cap open ios
 
 Trong Xcode: chọn target **App** → **Signing & Capabilities** → chọn Team → **Product > Archive** → **Distribute App**.
 
+## Đăng nhập Google trong app
+
+App dùng trình duyệt hệ thống để đăng nhập Google, sau đó quay lại app qua URL scheme `gpt62sol://auth-callback`.
+
+Bắt buộc thêm trong Supabase Dashboard → Authentication → URL Configuration → Redirect URLs:
+
+```
+gpt62sol://auth-callback
+```
+
+Nếu thiếu dòng này, Google vẫn đăng nhập xong nhưng sẽ quay về trang web thay vì quay lại app. Đăng nhập bằng email và mật khẩu vẫn dùng được ngay.
+
 ## Lưu ý
 
 - App cần internet. WebView tải `https://gpt-6-2-sol-yo3a.vercel.app`.

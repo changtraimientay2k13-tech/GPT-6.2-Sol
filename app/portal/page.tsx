@@ -7,7 +7,7 @@ import { getSupabaseBrowserClient } from "../../lib/supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import { observeSolTranslations } from "../../lib/i18n";
 import { apiUrl, WEB_APP_ORIGIN } from "../../lib/api-base";
-import { isNativeApp, openExternalUrl } from "../../lib/native";
+import { isNativeApp, openExternalUrl, NATIVE_AUTH_REDIRECT } from "../../lib/native";
 
 type WalletTransaction = { id: string; amountVnd: number; type: string; description: string | null; createdAt: string };
 type DepositOrder = {orderId:string;amountVnd:number;tokenAmount:number;transferCode:string;expiresAt:string;status?:string};
@@ -178,6 +178,41 @@ export default function MemberPortal() {
       }
     }).catch(error=>{if(alive){setNotice(error instanceof Error?error.message:"Không kiểm tra được phiên đăng nhập.");markAuthReady();}});
     return()=>{alive=false;subscription.unsubscribe();};
+  },[supabase]);
+  useEffect(()=>{
+    // In the iOS app, Google OAuth runs in the system browser and returns to
+    // the app through the gpt62sol:// URL scheme. Exchange the code here.
+    if(!supabase || !isNativeApp())return;
+    let alive=true;
+    let urlSub:{remove:()=>Promise<void>}|null=null;
+    let browserSub:{remove:()=>Promise<void>}|null=null;
+    const handleCallback=async(rawUrl:string)=>{
+      if(!rawUrl.startsWith(NATIVE_AUTH_REDIRECT))return;
+      let parsed:URL;
+      try{parsed=new URL(rawUrl);}catch{return;}
+      const errorText=parsed.searchParams.get("error_description")||parsed.searchParams.get("error");
+      const code=parsed.searchParams.get("code");
+      try{const {Browser}=await import("@capacitor/browser");await Browser.close();}catch{}
+      if(!alive)return;
+      if(errorText){setNotice(errorText.replace(/\+/g," "));setBusy(false);return;}
+      if(!code){setNotice("Không nhận được mã đăng nhập Google. Vui lòng thử lại.");setBusy(false);return;}
+      const {error}=await supabase.auth.exchangeCodeForSession(code);
+      if(!alive)return;
+      if(error){setNotice(error.message);}
+      setBusy(false);
+    };
+    (async()=>{
+      try{
+        const {App}=await import("@capacitor/app");
+        const {Browser}=await import("@capacitor/browser");
+        if(!alive)return;
+        urlSub=await App.addListener("appUrlOpen",({url}:{url:string})=>{void handleCallback(url);});
+        browserSub=await Browser.addListener("browserFinished",()=>{setBusy(false);});
+        const launch=await App.getLaunchUrl().catch(()=>null);
+        if(launch?.url)void handleCallback(launch.url);
+      }catch{}
+    })();
+    return()=>{alive=false;void urlSub?.remove();void browserSub?.remove();};
   },[supabase]);
   useEffect(()=>{
     if(!authReady || !session?.user)return;
@@ -363,11 +398,21 @@ export default function MemberPortal() {
     finally{setBusy(false);}
   };
   const googleLogin=async()=>{
-    if(isNativeApp()){setNotice("Đăng nhập Google chỉ dùng được trên trình duyệt web ("+WEB_APP_ORIGIN+"). Trong ứng dụng, anh hãy đăng nhập bằng email và mật khẩu.");return;}
     if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel.");return;}
     setBusy(true);
     setNotice("");
     try{
+      if(isNativeApp()){
+        const {Browser}=await import("@capacitor/browser");
+        const {data,error}=await supabase.auth.signInWithOAuth({
+          provider:"google",
+          options:{skipBrowserRedirect:true,redirectTo:NATIVE_AUTH_REDIRECT,queryParams:{access_type:"offline",prompt:"select_account"}}
+        });
+        if(error)throw error;
+        if(!data.url)throw new Error("Supabase chưa trả về liên kết đăng nhập Google. Kiểm tra Google Provider trong Supabase Authentication.");
+        await Browser.open({url:data.url});
+        return;
+      }
       const {data,error}=await supabase.auth.signInWithOAuth({
         provider:"google",
         options:{redirectTo:(isNativeApp()?WEB_APP_ORIGIN:window.location.origin)+"/auth/callback?next="+encodeURIComponent(window.location.pathname+window.location.search||"/portal/"),queryParams:{access_type:"offline",prompt:"select_account"}}

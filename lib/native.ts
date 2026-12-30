@@ -1,4 +1,7 @@
 // Small helpers for the iOS Capacitor bundle.
+// Custom URL scheme registered in Info.plist. Google OAuth returns here.
+export const NATIVE_AUTH_REDIRECT = "gpt62sol://auth-callback";
+
 export function isNativeApp(): boolean {
   if (typeof window === "undefined") return false;
   const protocol = window.location.protocol;
