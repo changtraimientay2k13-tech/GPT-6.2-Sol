@@ -1,39 +1,92 @@
-# MyGPT iOS wrapper (Capacitor)
+# GPT-6.2 Sol iOS wrapper (Capacitor)
 
-This project packages the deployed MyGPT website as an iOS app shell. It does not contain an API key.
-The website/backend must already be deployed (for example on Vercel).
+Wrapper Capacitor cho app iOS. App mở trực tiếp website đã deploy:
 
-## 1. Set your website URL
-Edit `capacitor.config.ts` and replace `https://YOUR-MYGPT-DOMAIN.vercel.app` with your deployed HTTPS URL.
+- URL: `https://gpt-6-2-sol-yo3a.vercel.app`
+- Cấu hình: `ios-wrapper/capacitor.config.ts` (`APP_URL`, `appId`, `appName`)
+- Bundle ID: `com.changtraimientay2k13.gpt62sol`
+- Plugin Lưu video vào Ảnh: `@capacitor-community/media`
 
-## 2. Requirements
-- A Mac with Xcode installed
-- Node.js and npm
-- Apple ID for device testing
-- Apple Developer Program membership for normal App Store distribution
-- An iPhone connected to the Mac for device testing
+Không có `PIXAZO_API_KEY`, `OPENROUTER_API_KEY` hay key nào trong project iOS. Các key này nằm trên Vercel.
 
-## 3. Generate the iOS project
-From this folder, run:
+## Cách 1: GitHub Actions xuất IPA unsigned (không cần Mac)
+
+1. Push code lên `main` (hoặc bấm **Run workflow** ở tab Actions).
+2. Mở workflow **Build GPT-6.2 Sol Unsigned IPA**.
+3. Tải artifact `GPT-6.2-Sol-unsigned-IPA` (giữ 7 ngày).
+4. Ký IPA trên máy: dùng Sideloadly, AltStore, TrollStore hoặc Xcode.
+
+## Cách 2: Build trên Mac bằng script
+
+Yêu cầu: macOS, Xcode, Node.js, CocoaPods (`brew install cocoapods`).
 
 ```bash
+# IPA unsigned (không cần tài khoản Apple)
+bash ios-wrapper/scripts/build-ios-ipa.sh unsigned
+
+# IPA ký development (cài máy đã đăng ký)
+APPLE_TEAM_ID=XXXXXXXXXX bash ios-wrapper/scripts/build-ios-ipa.sh development
+
+# IPA ký ad-hoc (phân phối thiết bị đã đăng ký)
+APPLE_TEAM_ID=XXXXXXXXXX bash ios-wrapper/scripts/build-ios-ipa.sh adhoc
+
+# IPA cho App Store Connect / TestFlight
+APPLE_TEAM_ID=XXXXXXXXXX bash ios-wrapper/scripts/build-ios-ipa.sh appstore
+```
+
+File IPA nằm trong `ios-wrapper/` (unsigned) hoặc `ios-wrapper/build/export/` (có ký).
+Script cũng thêm mô tả quyền Ảnh vào `Info.plist` và đặt app icon.
+
+## Cách 3: Lệnh thủ công (tương đương workflow)
+
+```bash
+cd ios-wrapper
 npm install
-npx cap add ios
+npx cap add ios        # chỉ lần đầu
 npx cap sync ios
+(cd ios/App && pod install --repo-update)
+
+# Unsigned
+xcodebuild \
+  -workspace ios/App/App.xcworkspace \
+  -scheme App \
+  -configuration Release \
+  -sdk iphoneos \
+  -derivedDataPath build \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+  CODE_SIGN_IDENTITY="" AD_HOC_CODE_SIGNING_ALLOWED=NO \
+  build
+
+mkdir -p Payload
+cp -R build/Build/Products/Release-iphoneos/App.app Payload/
+zip -qry GPT-6.2-Sol-unsigned.ipa Payload
+
+# Signed (archive + export)
+xcodebuild -workspace ios/App/App.xcworkspace -scheme App \
+  -configuration Release -sdk iphoneos \
+  -archivePath build/GPT-6.2-Sol.xcarchive \
+  DEVELOPMENT_TEAM=XXXXXXXXXX CODE_SIGN_STYLE=Automatic \
+  -allowProvisioningUpdates archive
+
+xcodebuild -exportArchive \
+  -archivePath build/GPT-6.2-Sol.xcarchive \
+  -exportOptionsPlist build/ExportOptions.plist \
+  -exportPath build/export -allowProvisioningUpdates
+```
+
+Hoặc mở bằng Xcode để ký tay:
+
+```bash
+cd ios-wrapper
 npx cap open ios
 ```
 
-In Xcode:
-1. Select the App target.
-2. Set a unique Bundle Identifier, e.g. `com.yourname.mygptsol`.
-3. Select your Apple Development Team under Signing & Capabilities.
-4. Connect your iPhone and press Run to install a development build.
-5. For an IPA/archive: Product > Archive, then Distribute App. Choose the distribution method available to your account.
+Trong Xcode: chọn target **App** → **Signing & Capabilities** → chọn Team → **Product > Archive** → **Distribute App**.
 
-## 4. Important
-- This wrapper opens your deployed MyGPT web app. The A6API key stays on the server as Vercel environment variables.
-- Do not put A6API keys in this iOS project or GitHub.
-- The app requires internet access.
-- A development-signed build is not the same as an App Store release.
-- For App Store submission, review Apple's current guidelines and provide appropriate privacy disclosures.
-- Do not use OpenAI/ChatGPT logos or imply this is an official OpenAI app. Use your own app icon and branding.
+## Lưu ý
+
+- App cần internet. WebView tải `https://gpt-6-2-sol-yo3a.vercel.app`.
+- Không đổi `PIXAZO_API_KEY` hay logic `ltx-video-2.5-pixazo` trong project iOS.
+- Khi website Vercel cập nhật, app iOS lấy bản mới ngay, không cần build lại IPA.
+- IPA unsigned không cài trực tiếp được; phải ký bằng tài khoản Apple.
+- Không dùng logo OpenAI/ChatGPT. Dùng icon và tên riêng.

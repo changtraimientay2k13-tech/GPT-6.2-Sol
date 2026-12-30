@@ -1,4 +1,3 @@
-
 name: Build GPT-6.2 Sol Unsigned IPA
 
 on:
@@ -6,17 +5,11 @@ on:
   push:
     branches:
       - main
-      - feature/video-ai-studio
       - feature/member-portal-wallet
     paths:
-      - "app/**"
       - "ios-wrapper/**"
-      - "package.json"
-      - "package-lock.json"
-      - "next.config.ts"
-      - "lib/**"
-      - "middleware.ts"
       - ".github/workflows/build-ios-unsigned.yml"
+      - "lib/native.ts"
 
 concurrency:
   group: build-ios-unsigned-${{ github.ref }}
@@ -35,61 +28,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      - name: Install root dependencies
-        run: |
-          set -e
-          if [ -f package-lock.json ]; then
-            npm ci
-          else
-            npm install
-          fi
-
-      - name: Export app UI for bundled iOS app
-        env:
-          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          set -e
-
-          # Check Supabase configuration without exposing values.
-          test -n "$NEXT_PUBLIC_SUPABASE_URL"
-          test -n "$NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"
-          echo "Supabase build configuration: present"
-
-          test -d app/api
-          rm -rf /tmp/gpt62sol-api
-          mv app/api /tmp/gpt62sol-api
-
-          # Middleware (CORS for the iOS bundle) is not supported by static export.
-          if [ -f middleware.ts ]; then
-            mv middleware.ts /tmp/gpt62sol-middleware.ts
-          fi
-
-          restore_api() {
-            if [ -d /tmp/gpt62sol-api ]; then
-              mkdir -p app
-              mv /tmp/gpt62sol-api app/api
-            fi
-            if [ -f /tmp/gpt62sol-middleware.ts ]; then
-              mv /tmp/gpt62sol-middleware.ts middleware.ts
-            fi
-          }
-
-          trap restore_api EXIT
-
-          CAPACITOR_BUILD=1 \
-          NEXT_PUBLIC_API_BASE_URL=https://gpt-6-2-sol-yo3a.vercel.app \
-          npm run build
-
-          restore_api
-          trap - EXIT
-
-          test -f out/index.html
-          test -f out/portal/index.html
-          test -f out/auth/callback/index.html
-          test -f out/video-studio.html || test -f out/video-studio/index.html
-          echo "Verified static routes: GPT Chat, Portal login, Auth callback, Video Studio"
 
       - name: Setup iOS wrapper dependencies
         working-directory: ios-wrapper

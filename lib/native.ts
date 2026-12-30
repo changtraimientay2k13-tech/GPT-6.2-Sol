@@ -2,7 +2,13 @@
 export function isNativeApp(): boolean {
   if (typeof window === "undefined") return false;
   const protocol = window.location.protocol;
-  return protocol === "capacitor:" || protocol === "ionic:";
+  if (protocol === "capacitor:" || protocol === "ionic:") return true;
+  // A remote server.url keeps https:// in the address bar, but Capacitor
+  // still injects its native global into the WebView.
+  const cap = (window as Window & {
+    Capacitor?: { isNativePlatform?: () => boolean };
+  }).Capacitor;
+  return cap?.isNativePlatform?.() === true;
 }
 
 // Open a link outside the WebView. Capacitor maps "_system" to Safari, where
