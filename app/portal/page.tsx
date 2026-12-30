@@ -56,9 +56,28 @@ export default function MemberPortal() {
   const [requestSubject,setRequestSubject]=useState("");
   const [requestMessage,setRequestMessage]=useState("");
   const [requestBusy,setRequestBusy]=useState(false);
+  const [authReady,setAuthReady]=useState(false);
   const supabase=getSupabaseBrowserClient();
   const activeUserIdRef=useRef<string|null>(null);
+  const authReadyRef=useRef(false);
+  const freshLoginRef=useRef(false);
   const logged=!!session?.user;
+  const TAB_IDS=["overview","activate","wallet","tokens","history","support","settings","profile","password","api","report","developer"];
+  const TAB_ALIASES:Record<string,string>={transactions:"history"};
+  const selectTab=(id:string)=>{
+    const next=TAB_ALIASES[id]||id;
+    if(next==="studio"){window.location.assign("/video-studio/");return;}
+    if(!TAB_IDS.includes(next))return;
+    setTab(next);
+    // Keep the current portal section in the URL so reloads and account
+    // switches stay on the same route instead of falling back to Studio.
+    try{
+      const url=new URL(window.location.href);
+      url.searchParams.set("tab",next);
+      url.searchParams.delete("next");
+      window.history.replaceState(null,"",url.pathname+url.search+url.hash);
+    }catch{}
+  };
   const nav=[["studio","Video AI Studio",Clapperboard],["overview","Tổng quan tài khoản",Sparkles],["activate","Kích hoạt key",KeyRound],["wallet","Ví & nạp tiền",Wallet],["tokens","Mua token",Coins],["history","Lịch sử",History],["support","Liên hệ hỗ trợ",Headset],["settings","Cài đặt",Settings],["developer","Chế độ nhà phát triển",Code2]] as const;
   const panel:CSSProperties={background:"var(--card)",border:"1px solid var(--line)",borderRadius:18,padding:20};
   const btn:CSSProperties={background:"var(--accent)",color:"white",border:0,borderRadius:11,padding:"12px 16px",fontWeight:700};
@@ -76,7 +95,8 @@ export default function MemberPortal() {
     if(resolvedTab && ["studio","overview","activate","wallet","tokens","history","support","settings","profile","password","api","report","developer"].includes(resolvedTab)) setTab(resolvedTab);
   },[]);
   useEffect(()=>{
-    if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");return;}
+    const markAuthReady=()=>{authReadyRef.current=true;setAuthReady(true);};
+    if(!supabase){setNotice("Chưa cấu hình Supabase trên Vercel. Vui lòng thêm biến môi trường rồi redeploy.");markAuthReady();return;}
     let alive=true;
     let authEventSeen=false;
     const resetAccountScopedState=()=>{
@@ -100,6 +120,7 @@ export default function MemberPortal() {
         activeUserIdRef.current=null;
         setSession(null);
         resetAccountScopedState();
+        markAuthReady();
         return;
       }
       // Keep only the previous identity marker for this browser tab. It lets
@@ -114,13 +135,19 @@ export default function MemberPortal() {
         if(nextUserId)sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
         activeUserIdRef.current=nextUserId;
         setSession(nextSession);
+        markAuthReady();
         return;
       }
+      // A real interactive sign-in (not a page load or account-switch reload)
+      // is the only case allowed to leave the portal for the Studio.
+      if(event==="SIGNED_IN" && authReadyRef.current) freshLoginRef.current=true;
+      if(!nextSession)return;
       setSession(nextSession);
       if(nextUserId && previousUserId && previousUserId!==nextUserId){
         sessionStorage.setItem("sol-last-auth-user-id",nextUserId);
         activeUserIdRef.current=nextUserId;
         resetAccountScopedState();
+        markAuthReady();
         // Recreate the page from the new Supabase session so no React state,
         // pending overlay, disabled control, or old account data can leak over.
         window.location.replace(window.location.href);
@@ -131,18 +158,20 @@ export default function MemberPortal() {
         activeUserIdRef.current=nextUserId;
         resetAccountScopedState();
       }
+      markAuthReady();
     });
     supabase.auth.getSession().then(({data,error})=>{
       if(alive&&!authEventSeen){
         if(error)setNotice(error.message);
         setSession(data.session);
         activeUserIdRef.current=data.session?.user?.id??null;
+        markAuthReady();
       }
-    }).catch(error=>{if(alive)setNotice(error instanceof Error?error.message:"Không kiểm tra được phiên đăng nhập.");});
+    }).catch(error=>{if(alive){setNotice(error instanceof Error?error.message:"Không kiểm tra được phiên đăng nhập.");markAuthReady();}});
     return()=>{alive=false;subscription.unsubscribe();};
   },[supabase]);
   useEffect(()=>{
-    if(!session?.user)return;
+    if(!authReady || !session?.user)return;
     const params=new URLSearchParams(window.location.search);
     const requestedNext=params.get("next");
     const requestedTab=params.get("tab");
@@ -150,18 +179,22 @@ export default function MemberPortal() {
       window.location.replace(requestedNext);
       return;
     }
-    // A plain portal login (default studio tab) goes directly to the actual studio.
-    if(!requestedTab || requestedTab==="studio"){
+    const resolvedTab=requestedTab?(TAB_ALIASES[requestedTab]||requestedTab):null;
+    if(resolvedTab==="studio"){
+      window.location.replace("/video-studio/");
+      return;
+    }
+    if(resolvedTab && TAB_IDS.includes(resolvedTab)) return;
+    // Only an explicit fresh sign-in without a target tab goes to the Studio.
+    // Reloads, child routes and account switches must stay in the portal.
+    if(freshLoginRef.current){
+      freshLoginRef.current=false;
       window.location.replace("/video-studio/");
       return;
     }
     // Do not let unknown account-menu links fall back to the old studio interstitial.
-    const aliases:Record<string,string>={transactions:"history"};
-    const resolvedTab=aliases[requestedTab]||requestedTab;
-    if(!["overview","activate","wallet","tokens","history","support","settings","profile","password","api","report","developer"].includes(resolvedTab)){
-      window.location.replace("/portal/?tab=overview");
-    }
-  },[session?.user?.id]);
+    selectTab("overview");
+  },[authReady,session?.user?.id]);
   useEffect(()=>{
     if(!session?.user || !supabase)return;
     let alive=true;
@@ -570,7 +603,8 @@ export default function MemberPortal() {
       .sol-portal h1,.sol-portal h2,.sol-portal h3{color:#3ce6ed}
       .sol-portal table th,.sol-portal table td{border-color:rgba(20,218,226,.2)!important;color:#dff8fb}
       @media(max-width:760px){.sol-wrap{padding:calc(14px + env(safe-area-inset-top)) 20px calc(26px + env(safe-area-inset-bottom))}.sol-head{min-height:64px;margin-bottom:22px}.sol-menu{width:60px;height:60px}}
-    
+      .sol-checking{min-height:100dvh;display:grid;place-items:center;padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));text-align:center;color:#f2fbff;background:radial-gradient(ellipse at 50% 0%,rgba(20,241,229,.12),transparent 42%),linear-gradient(155deg,#091318 0%,#0D1F33 54%,#07121b 100%)}
+      .sol-checking p{margin:0;font-size:15px}
 
       /* iOS account menu: keep the drawer above its backdrop and make every row tappable. */
       .sol-backdrop{z-index:2147483000!important;pointer-events:auto!important;touch-action:manipulation!important}
@@ -583,7 +617,7 @@ export default function MemberPortal() {
         <><button className="sol-menu" aria-label="Mở menu" onClick={()=>setDrawerOpen(true)}><Menu size={22}/></button><span className="sol-header-title">{nav.find(n=>n[0]===tab)?.[1]}</span><button type="button" className="sol-portal-back" onClick={()=>window.location.assign("/video-studio/")} aria-label="Quay lại Video AI Studio">← Video AI</button></>
       </header>
       </>}
-      {!logged?<section className="sol-login-page"><div className="sol-login-inner">
+      {!authReady?<section className="sol-checking" role="status" aria-live="polite"><p>Đang kiểm tra tài khoản...</p></section>:!logged?<section className="sol-login-page"><div className="sol-login-inner">
         <button type="button" className="sol-login-close" aria-label="Quay lại" onClick={()=>window.location.assign("/")}>×</button>
         <div className="sol-login-brand"><div className="sol-login-mark"><Clapperboard size={48}/></div><h1>GPT-6.2<span>VIDEO AI STUDIO</span></h1></div>
         <p className="sol-login-tagline">Tạo video đỉnh cao - Không giới hạn sáng tạo!</p><div className="sol-login-accent"/>
@@ -602,7 +636,7 @@ export default function MemberPortal() {
       </div></section>:      <div className="sol-layout">{drawerOpen&&<button className="sol-backdrop" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}/>}<aside className={"sol-side "+(drawerOpen?"open":"")}>
         {tab==="wallet"?<>
           <div className="sol-nav-head"><span>Danh mục</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
-          {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);if(id==="studio"){window.location.assign("/video-studio/");return;}setTab(id);}}><I size={18}/>{label}</button>)}
+          {nav.map(([id,label,I])=><button key={id} className={"sol-nav "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);selectTab(id);}}><I size={18}/>{label}</button>)}
         </>:<>
           <div className="sol-nav-head"><span>Tài khoản</span><button className="sol-nav-close" aria-label="Đóng menu" onClick={()=>setDrawerOpen(false)}><X size={19}/></button></div>
           <div className="sol-account-profile">
@@ -612,7 +646,7 @@ export default function MemberPortal() {
             <div className="sol-account-balance"><Coins size={17}/> Số dư: {walletTokenBalance.toLocaleString("vi-VN")} Token</div>
           </div>
           <nav className="sol-account-nav">
-            {[[UserRound,"Chỉnh sửa thông tin","profile"],[LockKeyhole,"Đổi mật khẩu","password"],[Coins,"Nạp tiền","wallet"],[History,"Lịch sử giao dịch","history"],[Code2,"Tích hợp API","api"],[Settings,"Cài đặt","settings"],[Headset,"Liên hệ admin","support"],[TriangleAlert,"Báo lỗi","report"]].map(([I,label,id]:any)=><button type="button" key={id} className={"sol-account-link "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);setTab(id);}}><I size={19}/><span>{label}</span><ChevronRight size={19}/></button>)}
+            {[[UserRound,"Chỉnh sửa thông tin","profile"],[LockKeyhole,"Đổi mật khẩu","password"],[Coins,"Nạp tiền","wallet"],[History,"Lịch sử giao dịch","history"],[Code2,"Tích hợp API","api"],[Settings,"Cài đặt","settings"],[Headset,"Liên hệ admin","support"],[TriangleAlert,"Báo lỗi","report"]].map(([I,label,id]:any)=><button type="button" key={id} className={"sol-account-link "+(tab===id?"active":"")} onClick={()=>{setDrawerOpen(false);selectTab(id);}}><I size={19}/><span>{label}</span><ChevronRight size={19}/></button>)}
           </nav>
         </>}
       </aside>
@@ -629,7 +663,7 @@ export default function MemberPortal() {
       {tab==="api"&&<div style={panel}><h3 style={{marginTop:0}}>Tích hợp API</h3><p className="sol-muted">Khu vực quản lý khóa API chưa được kết nối với hệ thống cấp khóa. Chưa hiển thị khóa hoặc thông tin giả.</p></div>}
       {tab==="report"&&<div style={panel}><h3 style={{marginTop:0}}>Báo lỗi</h3><p className="sol-muted">Mô tả lỗi gặp phải, thao tác dẫn đến lỗi và kết quả mong muốn. Yêu cầu sẽ được lưu vào hộp thư quản trị.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề lỗi</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Ví dụ: Không mở được mục nạp tiền"/><label>Mô tả chi tiết</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Các bước tái hiện lỗi, thiết bị/trình duyệt và thông báo lỗi…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("bug_report")}>{requestBusy?"Đang gửi…":"Gửi báo lỗi"}</button></div></div>}
       {tab==="settings"&&<div style={{...panel,maxWidth:760}}><h3 style={{marginTop:0}}>Cài đặt</h3><p className="sol-muted" style={{fontSize:13,marginTop:-8}}>Chế độ tối và ngôn ngữ được áp dụng ngay, tự lưu trên thiết bị và đồng bộ với tài khoản. Các tùy chọn khác được lưu bằng nút bên dưới.</p><div style={{display:"grid",gap:22}}>
-<section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>DEV</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Code2 size={21}/> Chế độ nhà phát triển</span><input type="checkbox" checked={developerMode} onChange={e=>{const enabled=e.target.checked;setDeveloperMode(enabled);if(enabled){setTab("developer");void loadDeveloperDevices();}}}/></label></section>
+<section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>DEV</div><label style={{display:"flex",alignItems:"center",justifyContent:"space-between",gap:12,padding:14,borderRadius:14,background:"var(--soft)"}}><span style={{display:"flex",alignItems:"center",gap:12}}><Code2 size={21}/> Chế độ nhà phát triển</span><input type="checkbox" checked={developerMode} onChange={e=>{const enabled=e.target.checked;setDeveloperMode(enabled);if(enabled){selectTab("developer");void loadDeveloperDevices();}}}/></label></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>NGÔN NGỮ</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["vi","Tiếng Việt"],["en","English"]].map(([value,label])=><button key={value} type="button" onClick={()=>changeLanguage(value as "vi"|"en")} style={{width:"100%",display:"flex",alignItems:"center",justifyContent:"space-between",padding:16,border:0,borderBottom:value==="vi"?"1px solid var(--line)":0,background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<span style={{color:language===value?"#1684ef":"var(--muted)"}}>{language===value?"●":"○"}</span></button>)}</div></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>PHÁP LÝ & CHÍNH SÁCH</div><div style={{...panel,padding:0,overflow:"hidden"}}>{[["terms","Điều khoản & Điều kiện"],["privacy","Chính sách Bảo mật"],["refund","Chính sách Hoàn tiền"]].map(([id,label])=><button key={id} type="button" onClick={()=>setPolicyOpen(id as "terms"|"privacy"|"refund")} style={{width:"100%",padding:16,display:"flex",justifyContent:"space-between",border:0,borderBottom:"1px solid var(--line)",background:"transparent",color:"var(--text)",textAlign:"left"}}>{label}<ChevronRight size={18}/></button>)}</div></section>
 <section><div className="sol-muted" style={{fontSize:12,fontWeight:700,marginBottom:10}}>THÔNG TIN</div><div style={panel}>Phiên bản<br/><small className="sol-muted">GPT-6.2 Sol · 2026.12</small></div></section>
@@ -676,7 +710,7 @@ export default function MemberPortal() {
 </>}
 </div></div></div>}</div>}
 
-      {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>setTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>setTab("wallet")}>Nạp tiền</button></div></div></>}
+      {tab==="overview"&&<><div className="sol-cardgrid"><div className="sol-stat"><Wallet color="#10a37f"/><small>Số dư ví</small><strong>{walletLoading?"…":money(walletBalanceVnd)}</strong><small>VNĐ khả dụng</small></div><div className="sol-stat"><Coins color="#d69e28"/><small>Token còn lại</small><strong>{walletLoading?"…":walletTokenBalance.toLocaleString("vi-VN")}</strong><small>Token khả dụng</small></div><div className="sol-stat"><KeyRound color="#4788d8"/><small>Key kích hoạt</small><strong>0</strong><small>0 đang hoạt động</small></div></div><div style={{...panel,marginTop:16}}><h3 style={{marginTop:0}}>Bắt đầu sử dụng</h3><p className="sol-muted">Kích hoạt key hoặc nạp số dư để sử dụng các dịch vụ AI.</p><div className="sol-row" style={{justifyContent:"flex-start",flexWrap:"wrap"}}><button style={btn} onClick={()=>selectTab("activate")}>Kích hoạt key</button><button className="sol-action" onClick={()=>selectTab("wallet")}>Nạp tiền</button></div></div></>}
       {tab==="activate"&&<div style={panel}><h3 style={{marginTop:0}}>Kích hoạt key</h3><p className="sol-muted">Nhập key riêng được cấp sau khi mua để liên kết với tài khoản.</p><input className="sol-input" value={key} onChange={e=>setKey(e.target.value)} placeholder="SOL-XXXX-XXXX-XXXX"/><button style={btn} onClick={()=>setNotice("Phần xác thực key sẽ được nối với cơ sở dữ liệu ở bước tiếp theo.")}>Xác nhận kích hoạt</button></div>}
       {tab==="wallet"&&<section className="sol-wallet-page">
         <div className="sol-wallet-title"><div className="sol-wallet-title-icon"><Wallet size={30}/></div><div><h1>Ví &amp; Nạp tiền</h1><p>Nạp tiền để nhận Token và sử dụng các tính năng cao cấp</p></div></div>
@@ -685,7 +719,7 @@ export default function MemberPortal() {
         <section className="sol-wallet-qr-panel"><h2>▣　Quét mã QR để chuyển khoản</h2><div className="sol-wallet-qr-center">{qrAvailable?<img src="/IMG_5362.jpeg" alt="Mã QR chuyển khoản MB Bank" onError={()=>setQrAvailable(false)}/>:<div className="sol-wallet-qr-missing"><span className="sol-wallet-qr-symbol">▦</span><strong>Chưa có ảnh QR thanh toán thật</strong><span>Ảnh QR MB Bank chưa tải được. Vui lòng kiểm tra lại tệp IMG_5362.jpeg trong thư mục public.</span></div>}</div><div className="sol-wallet-bankline"><strong>MB Bank</strong><span>Chủ tài khoản ngân hàng: <b>BUI VAN PHUC</b> · GPT-6.2 Sol</span></div><div className="sol-wallet-transfer"><span>Nội dung chuyển khoản:</span><strong>{depositOrder?.transferCode||"Chưa tạo mã nạp tiền"}</strong><button type="button" onClick={createDepositOrder} disabled={creatingOrder}>{creatingOrder?"Đang tạo…":"Tạo mã nạp tiền"}</button><button type="button" disabled={!depositOrder} onClick={()=>{if(depositOrder){navigator.clipboard?.writeText(depositOrder.transferCode);setNotice("Đã sao chép mã chuyển khoản.");}}}>Sao chép</button>{depositOrder&&<small style={{flexBasis:"100%"}}>Mã hết hạn: {new Date(depositOrder.expiresAt).toLocaleString("vi-VN")}</small>}{depositOrder?.status&&<small style={{flexBasis:"100%"}}>Trạng thái: {depositOrder.status==="paid"?"Đã thanh toán":depositOrder.status==="pending"?"Đang chờ thanh toán":depositOrder.status==="expired"?"Đã hết hạn":"Cần đối soát"}</small>}</div><div className="sol-wallet-amountline"><span>Số tiền cần chuyển</span><strong>{money(depositAmount)}</strong><span>Token dự kiến</span><strong>{(depositAmount/250).toLocaleString("vi-VN")} Token</strong></div></section>
         <div className="sol-wallet-notice"><strong>ⓘ　Lưu ý quan trọng</strong><ul><li>Chuyển đúng số tiền và chính xác nội dung chuyển khoản hiển thị ở trên.</li><li>Chuyển sai hoặc thiếu nội dung sẽ không được tự động cộng Token; cần liên hệ quản trị viên để đối soát.</li><li>Vui lòng chờ 1–3 phút để giao dịch được ghi nhận sau khi ngân hàng xác nhận. Token chỉ được cộng sau khi giao dịch được xác minh.</li><li>Mỗi lần nạp hãy tạo mã riêng và nhập đúng mã đó khi chuyển khoản. Quét QR NAPAS tĩnh có thể không phát sinh webhook từ SePay; để tự động đối soát, cần kiểm tra loại giao dịch QR với ngân hàng/SePay trước.</li></ul></div><button type="button" className="sol-wallet-cta" onClick={checkDeposit} disabled={!depositOrder||checkingDeposit}>{checkingDeposit?"Đang kiểm tra…":"✓　Kiểm tra giao dịch"}</button>
       </section>}
-      {tab==="tokens"&&<section style={panel}><h3 style={{marginTop:0}}>Mua Token</h3><p className="sol-muted">Chọn gói nạp. 1 Token = 250đ; thanh toán và đối soát được thực hiện trong Ví & Nạp tiền.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:12,marginTop:18}}>{[50000,100000,200000,500000,1000000].map(amount=><button key={amount} type="button" className="sol-action" style={{display:"grid",gap:7,padding:16,textAlign:"left",border:"1px solid #176b68",background:"#0D1F33",color:"#e8f6f7"}} onClick={()=>{setDepositAmount(amount);setDepositOrder(null);setTab("wallet");}}><strong style={{fontSize:17,color:"#14F1E5"}}>{money(amount)}</strong><span>{(amount/250).toLocaleString("vi-VN")} Token</span><small>Chọn gói này →</small></button>)}</div><button type="button" className="sol-wallet-cta" style={{marginTop:18}} onClick={()=>setTab("wallet")}>Tiếp tục đến Ví & Nạp tiền</button></section>}
+      {tab==="tokens"&&<section style={panel}><h3 style={{marginTop:0}}>Mua Token</h3><p className="sol-muted">Chọn gói nạp. 1 Token = 250đ; thanh toán và đối soát được thực hiện trong Ví & Nạp tiền.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(135px,1fr))",gap:12,marginTop:18}}>{[50000,100000,200000,500000,1000000].map(amount=><button key={amount} type="button" className="sol-action" style={{display:"grid",gap:7,padding:16,textAlign:"left",border:"1px solid #176b68",background:"#0D1F33",color:"#e8f6f7"}} onClick={()=>{setDepositAmount(amount);setDepositOrder(null);selectTab("wallet");}}><strong style={{fontSize:17,color:"#14F1E5"}}>{money(amount)}</strong><span>{(amount/250).toLocaleString("vi-VN")} Token</span><small>Chọn gói này →</small></button>)}</div><button type="button" className="sol-wallet-cta" style={{marginTop:18}} onClick={()=>selectTab("wallet")}>Tiếp tục đến Ví & Nạp tiền</button></section>}
       {tab==="history"&&<div style={panel}><div className="sol-row"><h3 style={{marginTop:0}}>Lịch sử giao dịch</h3><button className="sol-action" onClick={loadWalletSummary} disabled={walletLoading}>{walletLoading?"Đang tải…":"Làm mới"}</button></div>{walletTransactions.length===0?<p className="sol-muted">Chưa có giao dịch nào.</p>:<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{textAlign:"left",borderBottom:"1px solid var(--line)"}}><th style={{padding:"10px 6px"}}>Thời gian</th><th style={{padding:"10px 6px"}}>Nội dung</th><th style={{padding:"10px 6px",textAlign:"right"}}>Số tiền</th></tr></thead><tbody>{walletTransactions.map(tx=><tr key={tx.id} style={{borderBottom:"1px solid var(--line)"}}><td style={{padding:"11px 6px",whiteSpace:"nowrap"}}>{new Date(tx.createdAt).toLocaleString("vi-VN")}</td><td style={{padding:"11px 6px"}}>{tx.description|| (tx.type==="deposit"?"Nạp tiền":"Giao dịch")}</td><td style={{padding:"11px 6px",textAlign:"right",whiteSpace:"nowrap",fontWeight:700,color:tx.type==="deposit"?"#10a37f":"var(--text)"}}>{tx.type==="deposit"?"+":"−"}{money(Math.abs(tx.amountVnd))}</td></tr>)}</tbody></table></div>}</div>}
       {tab==="support"&&<div style={panel}><h3 style={{marginTop:0}}>Liên hệ admin</h3><p className="sol-muted">Anh có thể liên hệ quản trị viên qua một trong ba kênh dưới đây.</p><div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(190px,1fr))",gap:12,margin:"18px 0 24px"}}><a href="mailto:Phucdevios@gmail.com" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Mail size={23}/><span><b style={{display:"block"}}>Gmail</b><small className="sol-muted">Phucdevios@gmail.com</small></span></a><a href="https://zalo.me/84368296478" target="_blank" rel="noopener noreferrer" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><MessageCircle size={23}/><span><b style={{display:"block"}}>Zalo</b><small className="sol-muted">zalo.me/84368296478</small></span></a><a href="tel:+84368296478" className="sol-action" style={{display:"flex",alignItems:"center",gap:12,padding:16,border:"1px solid var(--line)",borderRadius:14,textDecoration:"none",color:"inherit"}}><Phone size={23}/><span><b style={{display:"block"}}>Điện thoại</b><small className="sol-muted">0368 296 478</small></span></a></div><div style={{borderTop:"1px solid var(--line)",paddingTop:18}}><h4 style={{margin:"0 0 8px"}}>Hoặc gửi yêu cầu hỗ trợ</h4><p className="sol-muted">Nội dung sẽ được lưu trong hệ thống để quản trị viên tiếp nhận.</p><div style={{display:"grid",gap:12,maxWidth:620}}><label>Tiêu đề</label><input className="sol-input" maxLength={160} value={requestSubject} onChange={e=>setRequestSubject(e.target.value)} placeholder="Anh cần hỗ trợ về…"/><label>Nội dung</label><textarea className="sol-input" rows={5} maxLength={5000} value={requestMessage} onChange={e=>setRequestMessage(e.target.value)} placeholder="Mô tả yêu cầu cần admin hỗ trợ…"/><button style={btn} disabled={requestBusy} onClick={()=>submitMemberRequest("support")}>{requestBusy?"Đang gửi…":"Gửi yêu cầu hỗ trợ"}</button></div></div></div>}
       {notice&&<p className="sol-muted" style={{fontSize:12,marginTop:14}}>{notice}</p>}

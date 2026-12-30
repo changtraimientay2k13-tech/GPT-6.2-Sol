@@ -1633,3 +1633,23 @@ button {
 .studio-account-drawer{z-index:2147483001!important;pointer-events:auto!important;isolation:isolate!important;overscroll-behavior:contain!important;-webkit-overflow-scrolling:touch!important}
 .studio-account-drawer button,.studio-account-drawer a,.studio-account-nav{position:relative;z-index:1;pointer-events:auto!important;touch-action:manipulation!important;-webkit-tap-highlight-color:transparent}
 .studio-account-nav a{display:flex!important;position:relative!important;z-index:2!important;min-height:54px!important;pointer-events:auto!important;touch-action:manipulation!important;cursor:pointer!important}
+
+/* Account-check screen: uses the main Giao diện 1 palette, never the green
+   studio gradient. Kept separate from .studio-page so the theme cannot leak. */
+.account-check-screen{
+  position:fixed;
+  inset:0;
+  display:grid;
+  place-items:center;
+  width:100%;
+  min-height:100dvh;
+  padding:calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+  background:
+    radial-gradient(ellipse at 50% 0%,rgba(20,241,229,.12),transparent 42%),
+    radial-gradient(ellipse at 10% 62%,rgba(13,116,245,.10),transparent 36%),
+    linear-gradient(155deg,#091318 0%,#0D1F33 54%,#07121b 100%);
+  color:#f2fbff;
+  font-family:Inter,Arial,sans-serif;
+  text-align:center;
+}
+.account-check-screen p{margin:0;font-size:15px}
